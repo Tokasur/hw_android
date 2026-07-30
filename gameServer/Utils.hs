@@ -40,8 +40,12 @@ import qualified Data.Text as Text
 import CoreTypes
 
 
+-- NI_NUMERICHOST keeps this an address rather than a reverse-DNS name: the
+-- result is matched against localAddressList for admin rights and used as the
+-- subject of BANIP, both of which assume a literal address. Without it a peer
+-- controlling its own PTR record could answer "localhost" and be granted admin.
 sockAddr2String :: SockAddr -> IO B.ByteString
-sockAddr2String = liftM (B.pack . fromJust . fst) . getNameInfo [] True False
+sockAddr2String = liftM (B.pack . fromJust . fst) . getNameInfo [NI_NUMERICHOST] True False
 
 maybeRead :: Read a => String -> Maybe a
 maybeRead s = case reads s of

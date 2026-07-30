@@ -301,6 +301,7 @@ data ServerInfo =
         bans :: [BanInfo],
         shutdownPending :: Bool,
         runArgs :: [String],
+        allowFastReconnects :: Bool,
         coreChan :: Chan CoreMessage,
         dbQueries :: Chan DBQuery,
         serverSocket :: Maybe Socket,
@@ -325,6 +326,7 @@ newServerInfo =
         []
         False
         []
+        False -- allowFastReconnects
 
 data Voting = Voting {
         voteTTL :: Int,

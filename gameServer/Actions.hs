@@ -643,7 +643,8 @@ processAction (AddClient cl) = do
     modify (\s -> s{clientIndex = Just newClId})
 
     jm <- gets joinsMonitor
-    pass <- io $ joinsSentry jm (host cl) (connectTime cl)
+    noLimit <- gets (allowFastReconnects . serverInfo)
+    pass <- if noLimit then return True else io $ joinsSentry jm (host cl) (connectTime cl)
 
     if pass then
         mapM_ processAction

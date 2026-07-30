@@ -32,8 +32,12 @@ import Utils
 options :: [OptDescr (ServerInfo -> ServerInfo)]
 options = [
     Option "p" ["port"] (ReqArg readListenPort "PORT") "listen on PORT",
-    Option "d" ["dedicated"] (ReqArg readDedicated "BOOL") "start as dedicated (True or False)"
+    Option "d" ["dedicated"] (ReqArg readDedicated "BOOL") "start as dedicated (True or False)",
+    Option "" ["allow-fast-reconnects"] (NoArg setAllowFastReconnects) "lift the per-host reconnect limit (development servers only)"
     ]
+
+setAllowFastReconnects :: ServerInfo -> ServerInfo
+setAllowFastReconnects opts = opts{allowFastReconnects = True}
 
 readListenPort
     , readDedicated
