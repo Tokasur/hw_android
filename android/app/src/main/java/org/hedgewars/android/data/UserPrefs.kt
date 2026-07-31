@@ -50,4 +50,17 @@ class UserPrefs(context: Context) {
     var language: String
         get() = prefs.getString("language", "") ?: ""
         set(v) = prefs.edit { putString("language", v) }
+
+    /** Nickname used online. Empty until the player picks one. */
+    var netNick: String
+        get() = prefs.getString("netNick", "") ?: ""
+        set(v) = prefs.edit { putString("netNick", v) }
+
+    /**
+     * Last server played on, as "host" or "host:port". Empty by default:
+     * there is no sensible guess, and typing it once is enough.
+     */
+    var netServer: String
+        get() = prefs.getString("netServer", "") ?: ""
+        set(v) = prefs.edit { putString("netServer", v) }
 }

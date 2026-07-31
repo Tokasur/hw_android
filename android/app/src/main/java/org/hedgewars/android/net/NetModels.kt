@@ -1,5 +1,6 @@
 package org.hedgewars.android.net
 
+import org.hedgewars.android.config.GameConfig
 import org.hedgewars.android.config.Scheme
 import org.hedgewars.android.config.WeaponSet
 
@@ -90,11 +91,17 @@ data class NetTeamEntry(
     val hogCount: Int = 4,
 )
 
-/** Room settings, mirroring what the master publishes through CFG. */
+/**
+ * Room settings, mirroring what the master publishes through CFG.
+ *
+ * No field may be empty. The protocol cannot carry an empty field — it reads
+ * as the end of the message — so publishing one would leave the server parsing
+ * garbage for the rest of the session.
+ */
 data class NetGameSetup(
     val scheme: Scheme = Scheme.DEFAULT,
     val ammo: WeaponSet = WeaponSet.DEFAULT,
-    val seed: String = "",
+    val seed: String = GameConfig.newSeed(),
     val template: Int = 0,
     val theme: String = "Nature",
     val mapgen: Int = 0,
@@ -102,9 +109,9 @@ data class NetGameSetup(
     val featureSize: Int = 50,
     /**
      * Map name, or a generator token: "+rnd+", "+maze+", "+drawn+", "+perlin+",
-     * "+forts+". Empty until the master has published one.
+     * "+forts+".
      */
-    val map: String = "",
+    val map: String = "+rnd+",
     /** Game style, "Normal" meaning no script. */
     val script: String = "Normal",
 ) {

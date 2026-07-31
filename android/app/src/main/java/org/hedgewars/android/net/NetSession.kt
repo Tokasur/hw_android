@@ -208,6 +208,10 @@ object NetSession {
      * The server does not echo it back to us — it replies TEAM_ACCEPTED and
      * describes the team to everyone else — so we hold on to it here and add
      * it to the room ourselves once accepted.
+     *
+     * The team's fort must already be resolved: "random" is a marker that
+     * means something only to us, and the other players would look for a fort
+     * by that name and fail.
      */
     fun addTeam(team: Team, colorIndex: Int = 0) {
         pendingTeams[team.name] = team

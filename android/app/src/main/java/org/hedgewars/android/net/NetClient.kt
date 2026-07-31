@@ -51,6 +51,13 @@ class NetClient(
 
     fun send(fields: List<String>) {
         if (closing) return
+        // An empty field reads as the end of the message, so sending one would
+        // split it in two and leave every later message misaligned. Dropping
+        // the message is bad; corrupting the rest of the session is worse.
+        if (fields.isEmpty() || fields.any { it.isEmpty() }) {
+            Log.e(TAG, "refusing to send a message with an empty field: $fields")
+            return
+        }
         val bytes = NetProtocol.encode(fields)
         runCatching {
             writer.execute {

@@ -53,6 +53,9 @@ fun HomeScreen(nav: NavController) {
         val col = Modifier.fillMaxWidth().widthIn(max = 460.dp)
         HwButton(stringResource(R.string.menu_quick_game), { nav.navigate("quick") }, col)
         HwButton(stringResource(R.string.menu_local_game), { nav.navigate("local") }, col)
+        if (Features.ONLINE) {
+            HwButton(stringResource(R.string.menu_online), { nav.navigate("online") }, col)
+        }
         HwButton(stringResource(R.string.menu_missions), { nav.navigate("missions") }, col)
         HwButton(stringResource(R.string.menu_teams), { nav.navigate("teams") }, col)
         HwButton(stringResource(R.string.menu_dlc), { nav.navigate("dlc") }, col)

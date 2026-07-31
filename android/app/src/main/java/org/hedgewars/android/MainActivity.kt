@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.platform.LocalContext
+import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -31,6 +32,9 @@ import org.hedgewars.android.ui.menu.HomeScreen
 import org.hedgewars.android.ui.missions.MissionsScreen
 import org.hedgewars.android.ui.newgame.NewGameMode
 import org.hedgewars.android.ui.newgame.NewGameScreen
+import org.hedgewars.android.ui.online.LobbyScreen
+import org.hedgewars.android.ui.online.OnlineConnectScreen
+import org.hedgewars.android.ui.online.RoomScreen
 import org.hedgewars.android.ui.replays.ReplaysScreen
 import org.hedgewars.android.ui.schemes.SchemeEditScreen
 import org.hedgewars.android.ui.schemes.SchemesScreen
@@ -180,9 +184,24 @@ private fun AppNavigation() {
                     LaunchedEffect(Unit) { nav.popBackStack("home", inclusive = false) }
                 }
             }
+            // Same guard as replays: registered so no deep link can reach a
+            // half-built screen, but sent home while online play is off.
+            composable("online") { OnlineGate(nav) { OnlineConnectScreen(nav) } }
+            composable("onlineLobby") { OnlineGate(nav) { LobbyScreen(nav) } }
+            composable("onlineRoom") { OnlineGate(nav) { RoomScreen(nav) } }
             composable("settings") { SettingsScreen(nav) }
             composable("about") { AboutScreen(nav) }
             composable("controls") { ControlsScreen(nav) }
         }
+    }
+}
+
+/** Shows an online screen, or sends the caller home while [Features.ONLINE] is off. */
+@Composable
+private fun OnlineGate(nav: NavController, content: @Composable () -> Unit) {
+    if (Features.ONLINE) {
+        content()
+    } else {
+        LaunchedEffect(Unit) { nav.popBackStack("home", inclusive = false) }
     }
 }

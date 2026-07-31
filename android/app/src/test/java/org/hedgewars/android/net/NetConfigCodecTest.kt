@@ -140,6 +140,21 @@ class NetConfigCodecTest {
         assertEquals("Alpha8", fields[21])
     }
 
+    /**
+     * The "random fort" marker means something to this app and nothing to
+     * anyone else: sent as-is, the other players look for a fort by that name
+     * and the engine dies generating the map. Callers roll it first — this
+     * pins the encoder's side of the contract.
+     */
+    @Test
+    fun `no field of an outgoing team may be empty or a local marker`() {
+        val fields = NetConfigCodec.addTeamToNet(team("Alpha"), colorIndex = 0)
+        for (field in fields) {
+            assertTrue("empty field in ADD_TEAM", field.isNotEmpty())
+            assertFalse("local marker leaked: $field", field == Team.FORT_RANDOM)
+        }
+    }
+
     /** One hat per team here, one per hedgehog on the wire. */
     @Test
     fun `the team hat is repeated across all eight slots`() {
@@ -206,5 +221,23 @@ class NetConfigCodecTest {
     fun `hand-drawn maps are reported unsupported instead of starting the engine`() {
         assertFalse(NetGameSetup(mapgen = NetGameSetup.MAPGEN_DRAWN).supported)
         assertTrue(NetGameSetup(mapgen = 0).supported)
+    }
+
+    /**
+     * A default room must be publishable as-is. An empty value would end the
+     * CFG message early and leave the server misreading everything after it —
+     * which is exactly what an empty seed and map once did.
+     */
+    @Test
+    fun `default settings have nothing empty to publish`() {
+        val setup = NetGameSetup()
+        assertTrue(setup.seed.isNotEmpty())
+        assertTrue(setup.map.isNotEmpty())
+        assertTrue(setup.theme.isNotEmpty())
+        assertTrue(setup.script.isNotEmpty())
+        assertTrue(setup.scheme.name.isNotEmpty())
+        assertTrue(setup.ammo.name.isNotEmpty())
+        for (field in NetConfigCodec.schemeToNet(setup.scheme)) assertTrue(field.isNotEmpty())
+        for (field in NetConfigCodec.ammoToNet(setup.ammo)) assertTrue(field.isNotEmpty())
     }
 }

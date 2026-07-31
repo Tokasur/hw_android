@@ -12,4 +12,14 @@ object Features {
      * runs of the same input agreed (see android/docs/online-readiness.md).
      */
     const val REPLAYS = true
+
+    /**
+     * Online multiplayer: connect to a server, chat in the lobby, set a room
+     * up and play it out.
+     *
+     * Debug builds only for now. The lobby and the room work and are worth
+     * playing with against a real server, but starting a match still goes
+     * nowhere, so released builds must not offer the button.
+     */
+    val ONLINE = BuildConfig.DEBUG
 }

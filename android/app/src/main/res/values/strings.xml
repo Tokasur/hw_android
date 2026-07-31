@@ -390,4 +390,56 @@
     <string name="replays_empty">No replays yet. Finish a local match and save it from the results screen.</string>
     <string name="replays_delete_confirm_title">Delete this replay?</string>
     <string name="replays_delete_confirm_text">%1$s will be removed.</string>
+
+    <string name="common_ok">OK</string>
+
+    <string name="menu_online">Play online</string>
+    <string name="online_identity">Your name</string>
+    <string name="online_nick">Nickname</string>
+    <string name="online_nick_help">Shown to the other players. It has to be free on the server.</string>
+    <string name="online_server">Server</string>
+    <string name="online_server_address">Address</string>
+    <string name="online_server_placeholder">192.168.0.10</string>
+    <string name="online_server_help">Add :port if the server does not use %1$d.</string>
+    <string name="online_connect">Connect</string>
+    <string name="online_connecting">Connecting…</string>
+    <string name="online_error_disconnected">Connection lost.</string>
+    <string name="online_error_account">This server wants a registered account, which this version cannot do yet.</string>
+    <string name="online_nick_taken_title">Nickname already in use</string>
+    <string name="online_nick_taken_body">Somebody on this server is already called that. Pick another one.</string>
+
+    <string name="online_lobby_title">Lobby</string>
+    <string name="online_rooms">Rooms (%1$d)</string>
+    <string name="online_no_rooms">No rooms yet. Create one and wait for company.</string>
+    <string name="online_create_room">Create a room</string>
+    <string name="online_room_name">Room name</string>
+    <string name="online_room_line">%1$d player(s) · host %2$s</string>
+    <string name="online_room_in_game">playing</string>
+    <string name="online_room_locked">password</string>
+    <string name="online_room_closed">closed</string>
+    <string name="online_room_password_title">This room has a password</string>
+    <string name="online_room_password">Password</string>
+    <string name="online_players">Connected (%1$d)</string>
+    <string name="online_chat">Chat</string>
+    <string name="online_chat_hint">Message</string>
+    <string name="online_chat_send">Send</string>
+    <string name="online_chat_joined">%1$s joined</string>
+    <string name="online_chat_left">%1$s left</string>
+    <string name="online_chat_left_reason">%1$s left (%2$s)</string>
+
+    <string name="online_settings">Settings</string>
+    <string name="online_scheme">Scheme</string>
+    <string name="online_weapons">Weapons</string>
+    <string name="online_theme">Theme</string>
+    <string name="online_map">Map</string>
+    <string name="online_style">Style</string>
+    <string name="online_teams">Teams</string>
+    <string name="online_no_teams">No teams yet.</string>
+    <string name="online_team_line">%1$d hedgehogs · %2$s</string>
+    <string name="online_team_remove">Remove</string>
+    <string name="online_add_team">Add one of your teams</string>
+    <string name="online_ready">I am ready</string>
+    <string name="online_not_ready">Not ready after all</string>
+    <string name="online_start">Start the match</string>
+    <string name="online_unsupported_map">This room uses a hand-drawn map, which this version cannot play.</string>
 </resources>
