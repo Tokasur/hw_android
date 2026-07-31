@@ -1,0 +1,629 @@
+package org.hedgewars.android.net
+
+import android.util.Log
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.hedgewars.android.config.Scheme
+import org.hedgewars.android.config.Team
+import org.hedgewars.android.config.WeaponSet
+import java.util.concurrent.Executors
+
+/**
+ * The network session: one connection, its state, and the commands the screens
+ * can issue.
+ *
+ * A singleton on purpose. The connection has to outlive every screen — the
+ * match itself runs in another process, which takes the whole game Activity
+ * with it when the engine quits, and we still have to be sitting in the room
+ * afterwards. Anything scoped to a screen or an Activity would drop the
+ * connection mid-match.
+ *
+ * Message handling mirrors frontend-qt6/net/newnetclient.cpp; where behaviour
+ * looks arbitrary it is quoted from there rather than reinvented.
+ */
+object NetSession {
+
+    private const val TAG = "HWNetSession"
+
+    /** Chat scrollback kept per view; older lines are dropped. */
+    private const val CHAT_LIMIT = 300
+
+    enum class Phase {
+        IDLE,
+        CONNECTING,
+
+        /** In the lobby: rooms are listed, chat works. */
+        LOBBY,
+
+        /** In a room, setting up. */
+        ROOM,
+
+        /** A match is running in the engine process. */
+        GAME,
+    }
+
+    private val _phase = MutableStateFlow(Phase.IDLE)
+    val phase: StateFlow<Phase> = _phase.asStateFlow()
+
+    private val _rooms = MutableStateFlow<List<RoomInfo>>(emptyList())
+    val rooms: StateFlow<List<RoomInfo>> = _rooms.asStateFlow()
+
+    private val _lobbyPlayers = MutableStateFlow<List<NetPlayer>>(emptyList())
+    val lobbyPlayers: StateFlow<List<NetPlayer>> = _lobbyPlayers.asStateFlow()
+
+    private val _lobbyChat = MutableStateFlow<List<ChatLine>>(emptyList())
+    val lobbyChat: StateFlow<List<ChatLine>> = _lobbyChat.asStateFlow()
+
+    private val _roomChat = MutableStateFlow<List<ChatLine>>(emptyList())
+    val roomChat: StateFlow<List<ChatLine>> = _roomChat.asStateFlow()
+
+    private val _room = MutableStateFlow<RoomState?>(null)
+    val room: StateFlow<RoomState?> = _room.asStateFlow()
+
+    private val _motd = MutableStateFlow<String?>(null)
+    val motd: StateFlow<String?> = _motd.asStateFlow()
+
+    private val _events = MutableSharedFlow<NetEvent>(extraBufferCapacity = 16)
+    val events: SharedFlow<NetEvent> = _events.asSharedFlow()
+
+    /** Our nickname as the server confirmed it (it may hand us a different one). */
+    @Volatile
+    var nick: String = ""
+        private set
+
+    @Volatile
+    private var client: NetClient? = null
+
+    @Volatile
+    private var pendingRoomJoin: String? = null
+
+    /** Serializes connect/disconnect so a fast retry cannot leave two sockets. */
+    private val control = Executors.newSingleThreadExecutor { r -> Thread(r, "hw-net-control") }
+
+    /** Room state, including who we are in it. */
+    data class RoomState(
+        val name: String,
+        val isChief: Boolean,
+        val players: List<NetPlayer>,
+        val teams: List<NetTeamEntry>,
+        val setup: NetGameSetup,
+        val myReady: Boolean,
+        val inGame: Boolean,
+    ) {
+        val myTeams: List<NetTeamEntry> get() = teams.filter { it.local }
+        val everyoneReady: Boolean
+            get() = players.isNotEmpty() && players.all { it.ready || it.master }
+    }
+
+    // ------------------------------------------------------------ life cycle
+
+    /**
+     * Connects to [host]:[port] and asks for [wantedNick].
+     *
+     * Returns at once; watch [phase] and [events] for the outcome.
+     */
+    fun connect(host: String, port: Int, wantedNick: String) {
+        control.execute {
+            disconnectNow()
+            nick = wantedNick
+            resetState()
+            _phase.value = Phase.CONNECTING
+            val c = NetClient(
+                host = host,
+                port = port,
+                onPacket = { handle(it) },
+                onClosed = { reason -> onClosed(reason) },
+            )
+            try {
+                c.connect()
+                client = c
+            } catch (e: Exception) {
+                Log.w(TAG, "connect failed: $e")
+                _phase.value = Phase.IDLE
+                emit(NetEvent.Disconnected(e.message))
+            }
+        }
+    }
+
+    fun disconnect() {
+        control.execute { disconnectNow() }
+    }
+
+    private fun disconnectNow() {
+        client?.close()
+        client = null
+        _phase.value = Phase.IDLE
+        resetState()
+    }
+
+    private fun onClosed(reason: String?) {
+        client = null
+        _phase.value = Phase.IDLE
+        emit(NetEvent.Disconnected(reason))
+    }
+
+    private fun resetState() {
+        _rooms.value = emptyList()
+        _lobbyPlayers.value = emptyList()
+        _lobbyChat.value = emptyList()
+        _roomChat.value = emptyList()
+        _room.value = null
+        _motd.value = null
+        pendingRoomJoin = null
+        pendingTeams.clear()
+    }
+
+    private fun send(vararg fields: String) {
+        client?.send(fields.asList())
+    }
+
+    private fun send(fields: List<String>) {
+        client?.send(fields)
+    }
+
+    private fun emit(event: NetEvent) {
+        _events.tryEmit(event)
+    }
+
+    // --------------------------------------------------------------- actions
+
+    /** Answers a [NetEvent.NickTaken] with another name. */
+    fun retryNick(newNick: String) {
+        nick = newNick
+        send("NICK", newNick)
+    }
+
+    fun createRoom(name: String, password: String? = null) {
+        pendingRoomJoin = name
+        if (password.isNullOrEmpty()) send("CREATE_ROOM", name)
+        else send("CREATE_ROOM", name, password)
+    }
+
+    fun joinRoom(name: String, password: String? = null) {
+        pendingRoomJoin = name
+        if (password.isNullOrEmpty()) send("JOIN_ROOM", name)
+        else send("JOIN_ROOM", name, password)
+    }
+
+    fun partRoom() {
+        send("PART")
+        // The server confirms with LOBBY:JOINED, but the desktop switches
+        // straight away so the button cannot be pressed twice.
+        _room.value = null
+        _roomChat.value = emptyList()
+        if (_phase.value == Phase.ROOM) _phase.value = Phase.LOBBY
+    }
+
+    fun toggleReady() = send("TOGGLE_READY")
+
+    fun startGame() = send("START_GAME")
+
+    /**
+     * Offers one of our teams to the room.
+     *
+     * The server does not echo it back to us — it replies TEAM_ACCEPTED and
+     * describes the team to everyone else — so we hold on to it here and add
+     * it to the room ourselves once accepted.
+     */
+    fun addTeam(team: Team, colorIndex: Int = 0) {
+        pendingTeams[team.name] = team
+        send(listOf("ADD_TEAM") + NetConfigCodec.addTeamToNet(team, colorIndex))
+    }
+
+    fun removeTeam(name: String) {
+        pendingTeams.remove(name)
+        send("REMOVE_TEAM", name)
+    }
+
+    /** Teams we offered, waiting for the server's TEAM_ACCEPTED. */
+    private val pendingTeams = java.util.concurrent.ConcurrentHashMap<String, Team>()
+
+    /**
+     * Sends chat, or a server command when the line starts with '/'.
+     *
+     * "/me" is chat, everything else ("/callvote", "/vote", "/delegate"...)
+     * goes to the server as CMD — the same split the desktop chat widget does,
+     * and how voting works without a dedicated screen.
+     */
+    fun sendChat(text: String) {
+        if (text.isEmpty()) return
+        if (text.startsWith("/") && !text.startsWith("/me ") && text != "/me") {
+            send("CMD", text.substring(1))
+        } else {
+            send("CHAT", text)
+        }
+    }
+
+    // ------------------------------------------------- room master: settings
+
+    private fun chief(): Boolean = _room.value?.isChief == true
+
+    fun setScheme(scheme: Scheme) {
+        if (!chief()) return
+        updateSetup { it.copy(scheme = scheme) }
+        send(listOf("CFG", "SCHEME") + NetConfigCodec.schemeToNet(scheme))
+    }
+
+    fun setAmmo(set: WeaponSet) {
+        if (!chief()) return
+        updateSetup { it.copy(ammo = set) }
+        send(listOf("CFG", "AMMO") + NetConfigCodec.ammoToNet(set))
+    }
+
+    fun setScript(script: String) {
+        if (!chief()) return
+        updateSetup { it.copy(script = script) }
+        send("CFG", "SCRIPT", script)
+    }
+
+    fun setTheme(theme: String) {
+        if (!chief()) return
+        updateSetup { it.copy(theme = theme) }
+        send("CFG", "THEME", theme)
+    }
+
+    fun setSeed(seed: String) {
+        if (!chief()) return
+        updateSetup { it.copy(seed = seed) }
+        send("CFG", "SEED", seed)
+    }
+
+    /**
+     * Publishes the map settings. MAP goes last, as the desktop does: it is
+     * what makes everyone regenerate the preview, so the other settings have
+     * to be in place first.
+     */
+    fun setMap(mapgen: Int, template: Int, mazeSize: Int, featureSize: Int, map: String) {
+        if (!chief()) return
+        updateSetup {
+            it.copy(
+                mapgen = mapgen, template = template,
+                mazeSize = mazeSize, featureSize = featureSize, map = map,
+            )
+        }
+        send("CFG", "MAPGEN", mapgen.toString())
+        send("CFG", "TEMPLATE", template.toString())
+        send("CFG", "MAZE_SIZE", mazeSize.toString())
+        send("CFG", "FEATURE_SIZE", featureSize.toString())
+        send("CFG", "MAP", map)
+    }
+
+    fun setHogCount(team: String, count: Int) {
+        if (!chief()) return
+        send("HH_NUM", team, count.toString())
+    }
+
+    fun setTeamColor(team: String, colorIndex: Int) {
+        if (!chief()) return
+        send("TEAM_COLOR", team, colorIndex.toString())
+    }
+
+    /**
+     * Publishes the whole configuration, in the order the desktop uses when it
+     * becomes master (gamecfgwidget fullNetConfig).
+     */
+    private fun sendFullConfig(setup: NetGameSetup) {
+        send(listOf("CFG", "AMMO") + NetConfigCodec.ammoToNet(setup.ammo))
+        send("CFG", "SEED", setup.seed)
+        send("CFG", "TEMPLATE", setup.template.toString())
+        send("CFG", "THEME", setup.theme)
+        send(listOf("CFG", "SCHEME") + NetConfigCodec.schemeToNet(setup.scheme))
+        send("CFG", "SCRIPT", setup.script)
+        send("CFG", "MAPGEN", setup.mapgen.toString())
+        send("CFG", "MAZE_SIZE", setup.mazeSize.toString())
+        send("CFG", "FEATURE_SIZE", setup.featureSize.toString())
+        send("CFG", "MAP", setup.map)
+    }
+
+    /** Config to publish when we create a room. Set before [createRoom]. */
+    @Volatile
+    var initialSetup: NetGameSetup = NetGameSetup()
+
+    // -------------------------------------------------------------- incoming
+
+    private fun handle(packet: List<String>) {
+        val cmd = packet[0]
+        val args = packet.drop(1)
+        when (cmd) {
+            "PING" -> if (args.isEmpty()) send("PONG") else send("PONG", args[0])
+
+            "CONNECTED" -> {
+                val version = args.getOrNull(1)?.toIntOrNull() ?: 0
+                if (version < NetProtocol.MIN_SERVER_VERSION) {
+                    emit(NetEvent.Error("Server too old (version $version)"))
+                    disconnect()
+                    return
+                }
+                send("NICK", nick)
+                send("PROTO", NetProtocol.VERSION.toString())
+            }
+
+            // The server may hand us a different nick than we asked for.
+            "NICK" -> args.getOrNull(0)?.let { nick = it }
+
+            "PROTO" -> Unit
+
+            "LOBBY:JOINED" -> onLobbyJoined(args)
+            "LOBBY:LEFT" -> onLobbyLeft(args)
+
+            "ROOMS" -> _rooms.value = args.chunked(NetProtocol.ROOM_FIELDS)
+                .mapNotNull { RoomInfo.parse(it) }
+
+            "ROOM" -> onRoomListChange(args)
+
+            "SERVER_MESSAGE" -> _motd.value = args.getOrNull(0)
+
+            "CHAT" -> onChat(args)
+
+            "CLIENT_FLAGS", "CF" -> onClientFlags(args)
+
+            "JOINING" -> pendingRoomJoin = args.getOrNull(0)
+
+            "JOINED" -> onJoined(args)
+
+            "LEFT" -> onLeft(args)
+
+            "KICKED" -> {
+                leaveRoomLocally()
+                emit(NetEvent.Kicked(args.getOrNull(0).orEmpty()))
+            }
+
+            "ROOMABANDONED" -> {
+                leaveRoomLocally()
+                emit(NetEvent.Warning("Room closed by its owner"))
+            }
+
+            "CFG" -> onCfg(args)
+            "ADD_TEAM" -> onAddTeam(args)
+            "REMOVE_TEAM" -> onRemoveTeam(args)
+            "TEAM_ACCEPTED" -> onTeamAccepted(args)
+            "TEAM_COLOR" -> onTeamColor(args)
+            "HH_NUM" -> onHogCount(args)
+
+            "RUN_GAME" -> _phase.value = Phase.GAME
+            "ROUND_FINISHED" -> if (_phase.value == Phase.GAME) _phase.value = Phase.ROOM
+
+            // Sent by official servers for registered nicks. This version has
+            // no account support, so say so rather than hanging on a prompt
+            // that will never be answered.
+            "ASKPASSWORD" -> {
+                emit(NetEvent.AccountRequired)
+                disconnect()
+            }
+
+            "NOTICE" -> when (args.getOrNull(0)) {
+                "0" -> emit(NetEvent.NickTaken(nick))
+                "2" -> emit(NetEvent.RoomPasswordNeeded)
+                else -> Log.d(TAG, "notice ${args.firstOrNull()}")
+            }
+
+            "ERROR" -> emit(NetEvent.Error(args.getOrNull(0) ?: "Unknown error"))
+            "WARNING" -> emit(NetEvent.Warning(args.getOrNull(0).orEmpty()))
+
+            "BYE" -> {
+                val reason = args.getOrNull(0)
+                disconnect()
+                emit(NetEvent.Disconnected(reason))
+            }
+
+            "INFO" -> addChat(ChatLine("", args.joinToString(" "), ChatLine.Kind.SERVER))
+
+            // Parsed and dropped: admin replies and settings we do not surface.
+            "SERVER_VARS", "BANLIST", "REPLAY_START", "EM", "REDIRECT" ->
+                Log.d(TAG, "ignored in this version: $cmd")
+
+            else -> Log.d(TAG, "unhandled message: $cmd")
+        }
+    }
+
+    private fun onLobbyJoined(nicks: List<String>) {
+        val known = _lobbyPlayers.value.associateBy { it.nick }
+        _lobbyPlayers.value = (_lobbyPlayers.value + nicks.filter { it !in known }
+            .map { NetPlayer(it) })
+            .distinctBy { it.nick }
+        for (n in nicks) if (n != nick) {
+            addChat(ChatLine(n, "", ChatLine.Kind.JOIN))
+        }
+        // Our own name in the list is the signal that the handshake is done.
+        if (nick in nicks && _phase.value == Phase.CONNECTING) _phase.value = Phase.LOBBY
+    }
+
+    private fun onLobbyLeft(args: List<String>) {
+        val who = args.getOrNull(0) ?: return
+        _lobbyPlayers.value = _lobbyPlayers.value.filterNot { it.nick == who }
+        addChat(ChatLine(who, args.getOrNull(1).orEmpty(), ChatLine.Kind.LEAVE))
+    }
+
+    private fun onRoomListChange(args: List<String>) {
+        when (args.getOrNull(0)) {
+            "ADD" -> RoomInfo.parse(args.drop(1))?.let { _rooms.value = _rooms.value + it }
+            "UPD" -> {
+                val oldName = args.getOrNull(1) ?: return
+                val updated = RoomInfo.parse(args.drop(2)) ?: return
+                _rooms.value = _rooms.value.map { if (it.name == oldName) updated else it }
+                _room.value?.let { r ->
+                    if (r.name == oldName) _room.value = r.copy(name = updated.name)
+                }
+            }
+            "DEL" -> {
+                val name = args.getOrNull(1) ?: return
+                _rooms.value = _rooms.value.filterNot { it.name == name }
+            }
+        }
+    }
+
+    /**
+     * Chat routing, as the desktop does it: a leading '[' marks a translated
+     * server message and '(' an untranslated one; "/me " is an action.
+     */
+    private fun onChat(args: List<String>) {
+        val from = args.getOrNull(0).orEmpty()
+        val text = args.getOrNull(1).orEmpty()
+        val line = when {
+            from.startsWith("[") -> ChatLine("", text, ChatLine.Kind.SERVER)
+            from.startsWith("(") -> ChatLine("", text, ChatLine.Kind.SERVER)
+            text.startsWith("/me ") -> ChatLine(from, text.removePrefix("/me "), ChatLine.Kind.ME)
+            else -> ChatLine(from, text, ChatLine.Kind.SAID)
+        }
+        addChat(line)
+    }
+
+    private fun addChat(line: ChatLine) {
+        val target = if (_phase.value == Phase.LOBBY) _lobbyChat else _roomChat
+        target.value = (target.value + line).takeLast(CHAT_LIMIT)
+    }
+
+    private fun onClientFlags(args: List<String>) {
+        val spec = args.getOrNull(0) ?: return
+        if (spec.length < 2) return
+        val adding = spec[0] == '+'
+        val flags = spec.drop(1).toSet()
+        val who = args.drop(1)
+
+        fun apply(list: List<NetPlayer>) = list.map { p ->
+            if (p.nick !in who) p
+            else p.copy(flags = if (adding) p.flags + flags else p.flags - flags)
+        }
+
+        _lobbyPlayers.value = apply(_lobbyPlayers.value)
+        _room.value?.let { r ->
+            val players = apply(r.players)
+            val mine = players.firstOrNull { it.nick == nick }
+            _room.value = r.copy(
+                players = players,
+                myReady = mine?.ready ?: r.myReady,
+                isChief = mine?.master ?: r.isChief,
+                inGame = if ('g' in flags && nick in who) adding else r.inGame,
+            )
+        }
+    }
+
+    private fun onJoined(nicks: List<String>) {
+        val existing = _room.value
+        if (existing == null) {
+            // First JOINED after CREATE_ROOM/JOIN_ROOM: we are in.
+            val weCreated = pendingRoomJoin != null && _rooms.value.none { it.name == pendingRoomJoin }
+            val state = RoomState(
+                name = pendingRoomJoin.orEmpty(),
+                isChief = weCreated,
+                players = nicks.map { NetPlayer(it) },
+                teams = emptyList(),
+                setup = if (weCreated) initialSetup else NetGameSetup(),
+                myReady = false,
+                inGame = false,
+            )
+            _room.value = state
+            _roomChat.value = emptyList()
+            _phase.value = Phase.ROOM
+            if (weCreated) sendFullConfig(state.setup)
+        } else {
+            _room.value = existing.copy(
+                players = (existing.players + nicks.map { NetPlayer(it) }).distinctBy { it.nick },
+            )
+            for (n in nicks) addChat(ChatLine(n, "", ChatLine.Kind.JOIN))
+        }
+    }
+
+    private fun onLeft(args: List<String>) {
+        val who = args.getOrNull(0) ?: return
+        _room.value?.let { r ->
+            _room.value = r.copy(players = r.players.filterNot { it.nick == who })
+        }
+        addChat(ChatLine(who, args.getOrNull(1).orEmpty(), ChatLine.Kind.LEAVE))
+    }
+
+    private fun leaveRoomLocally() {
+        _room.value = null
+        _roomChat.value = emptyList()
+        _phase.value = Phase.LOBBY
+    }
+
+    private fun onCfg(args: List<String>) {
+        val param = args.getOrNull(0) ?: return
+        val values = args.drop(1)
+        updateSetup { setup ->
+            when (param) {
+                "SCHEME" -> NetConfigCodec.schemeFromNet(values)?.let { setup.copy(scheme = it) } ?: setup
+                "AMMO" -> NetConfigCodec.ammoFromNet(values)?.let { setup.copy(ammo = it) } ?: setup
+                "SEED" -> setup.copy(seed = values.firstOrNull().orEmpty())
+                "THEME" -> setup.copy(theme = values.firstOrNull() ?: setup.theme)
+                "SCRIPT" -> setup.copy(script = values.firstOrNull() ?: setup.script)
+                "MAP" -> setup.copy(map = values.firstOrNull().orEmpty())
+                "MAPGEN" -> setup.copy(mapgen = values.firstOrNull()?.toIntOrNull() ?: setup.mapgen)
+                "TEMPLATE" -> setup.copy(template = values.firstOrNull()?.toIntOrNull() ?: setup.template)
+                "MAZE_SIZE" -> setup.copy(mazeSize = values.firstOrNull()?.toIntOrNull() ?: setup.mazeSize)
+                "FEATURE_SIZE" ->
+                    setup.copy(featureSize = values.firstOrNull()?.toIntOrNull() ?: setup.featureSize)
+                "FULLMAPCONFIG" -> NetConfigCodec.applyFullMapConfig(setup, values)
+                else -> setup.also { Log.d(TAG, "unhandled CFG $param") }
+            }
+        }
+    }
+
+    private fun updateSetup(block: (NetGameSetup) -> NetGameSetup) {
+        _room.value?.let { r -> _room.value = r.copy(setup = block(r.setup)) }
+    }
+
+    private fun onAddTeam(args: List<String>) {
+        val team = NetConfigCodec.teamFromNet(args, nick) ?: run {
+            Log.w(TAG, "bad ADD_TEAM (${args.size} fields)")
+            return
+        }
+        _room.value?.let { r ->
+            _room.value = r.copy(teams = r.teams.filterNot { it.name == team.name } + team)
+        }
+    }
+
+    /**
+     * Our own team made it in. TEAM_COLOR and HH_NUM follow right after and
+     * fill in what the server decided.
+     */
+    private fun onTeamAccepted(args: List<String>) {
+        val name = args.getOrNull(0) ?: return
+        val team = pendingTeams.remove(name) ?: return
+        val hat = team.hat.ifEmpty { "NoHat" }
+        val entry = NetTeamEntry(
+            name = team.name,
+            grave = team.grave,
+            fort = team.fort,
+            voicepack = team.voicepack,
+            flag = team.flag,
+            owner = nick,
+            difficulty = team.difficulty,
+            hogs = (0 until NetConfigCodec.HOGS_PER_TEAM).map { i ->
+                team.hogNames.getOrElse(i) { "Hedgehog ${i + 1}" } to hat
+            },
+            local = true,
+        )
+        _room.value?.let { r ->
+            _room.value = r.copy(teams = r.teams.filterNot { it.name == name } + entry)
+        }
+    }
+
+    private fun onRemoveTeam(args: List<String>) {
+        val name = args.getOrNull(0) ?: return
+        _room.value?.let { r -> _room.value = r.copy(teams = r.teams.filterNot { it.name == name }) }
+    }
+
+    private fun onTeamColor(args: List<String>) {
+        val name = args.getOrNull(0) ?: return
+        val color = args.getOrNull(1)?.toIntOrNull() ?: return
+        mapTeam(name) { it.copy(colorIndex = color) }
+    }
+
+    private fun onHogCount(args: List<String>) {
+        val name = args.getOrNull(0) ?: return
+        val n = args.getOrNull(1)?.toIntOrNull() ?: return
+        mapTeam(name) { it.copy(hogCount = n) }
+    }
+
+    private fun mapTeam(name: String, block: (NetTeamEntry) -> NetTeamEntry) {
+        _room.value?.let { r ->
+            _room.value = r.copy(teams = r.teams.map { if (it.name == name) block(it) else it })
+        }
+    }
+}

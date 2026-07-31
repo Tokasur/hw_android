@@ -116,5 +116,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.splashscreen)
     implementation(libs.kotlinx.serialization.json)
+    // The network session exposes its state as StateFlow; Compose pulls
+    // coroutines in anyway, but this code uses the API directly.
+    implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)
 }

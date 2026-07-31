@@ -100,21 +100,26 @@ class DemosRepository(private val dir: File) {
         const val PROTO = 60
 
         private val TL = byteArrayOf(0x02, 'T'.code.toByte(), 'L'.code.toByte())
+        private val TN = byteArrayOf(0x02, 'T'.code.toByte(), 'N'.code.toByte())
         private val TD = byteArrayOf(0x02, 'T'.code.toByte(), 'D'.code.toByte())
 
         /**
-         * Turns a recorded local game into a demo by rewriting the game-type
-         * token, which is the very first frame of the stream (length byte
-         * 0x02, then "TL"). Only the FIRST occurrence is touched: the same
-         * three bytes can occur by chance inside the binary sync data, where
-         * the desktop's replace-all would corrupt the recording.
+         * Turns a recorded game into a demo by rewriting the game-type token,
+         * which is the very first frame of the stream (length byte 0x02, then
+         * "TL" for a local game or "TN" for a network one). Only the FIRST
+         * occurrence is touched: the same three bytes can occur by chance
+         * inside the binary sync data, where the desktop's replace-all would
+         * corrupt the recording.
          */
         fun tlToTd(bytes: ByteArray): ByteArray {
-            val at = indexOf(bytes, TL)
-            if (at < 0) return bytes
-            val out = bytes.copyOf()
-            TD.copyInto(out, at)
-            return out
+            for (token in arrayOf(TL, TN)) {
+                val at = indexOf(bytes, token)
+                if (at < 0) continue
+                val out = bytes.copyOf()
+                TD.copyInto(out, at)
+                return out
+            }
+            return bytes
         }
 
         private fun indexOf(haystack: ByteArray, needle: ByteArray): Int {

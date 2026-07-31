@@ -16,6 +16,12 @@ data class EngineArgs(
     val width: Int,
     val height: Int,
     val localeFile: String = "en.txt",
+    /**
+     * Player nickname, for network games. The engine puts it in front of its
+     * own chat lines (uChat.pas UserNick), so without it every message this
+     * player sends would show up unattributed.
+     */
+    val nick: String? = null,
     val landPreview: Boolean = false,
     val sound: Boolean = true,
     val music: Boolean = true,
@@ -30,6 +36,8 @@ data class EngineArgs(
             "--user-prefix64", b64(userPrefix),
             "--locale", localeFile,
         )
+        // Base64 like the desktop frontend (game.cpp), so any character is safe.
+        nick?.takeIf { it.isNotEmpty() }?.let { args += listOf("--nick", b64(it)) }
         if (landPreview) {
             args += "--landpreview"
             return args

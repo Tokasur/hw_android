@@ -18,6 +18,11 @@ import java.net.Socket
  * @param rawConfig when set, the engine gets these bytes instead of a
  *   serialized config — that is how a recorded demo is played back: the stream
  *   already contains the config it was recorded with, plus the whole match.
+ * @param frameTap when set, receives every engine frame before it is
+ *   interpreted. This is how a network game forwards match commands to the
+ *   server: the tap sees exactly what the recorder sees, so the demo and the
+ *   network stream carry the same bytes (as they do on the desktop, where one
+ *   buffer feeds both — QTfrontend/game.cpp).
  */
 class GameConnection(
     private val configCommands: () -> List<String>,
@@ -25,6 +30,7 @@ class GameConnection(
     private val varStore: MissionVarStore? = null,
     private val recorder: DemoRecorder? = null,
     private val rawConfig: (() -> ByteArray)? = null,
+    private val frameTap: ((ByteArray) -> Unit)? = null,
 ) : Closeable {
 
     interface Listener {
@@ -93,6 +99,30 @@ class GameConnection(
         }.isSuccess
     }
 
+    /**
+     * Writes already-framed bytes (length byte + payload) straight to the
+     * engine — how a network game injects the other players' commands, which
+     * arrive from the server in exactly that wire format.
+     *
+     * Unlike [send], these ARE recorded: they are match events, and a demo of
+     * a network game has to contain everyone's moves to replay (the desktop
+     * records the same bytes in RawSendIPC).
+     *
+     * The engine's command queue matches on an exact tick (uIO.pas
+     * NetGetNextCmd), so callers must pass frames on without reordering or
+     * holding them back.
+     */
+    fun sendRaw(bytes: ByteArray): Boolean {
+        val out = sendStream ?: return false
+        return runCatching {
+            synchronized(writeLock) {
+                out.write(bytes)
+                out.flush()
+            }
+            recorder?.onFrontendBytes(bytes)
+        }.isSuccess
+    }
+
     private fun run() {
         var interrupted = false
         var finished = false
@@ -112,6 +142,7 @@ class GameConnection(
                 // (the recorder keeps the match commands and drops the frames
                 // handled below).
                 recorder?.onEngineFrame(msg)
+                frameTap?.invoke(msg)
                 when (msg[0].toInt().toChar()) {
                     '?' -> writeRaw(output, EngineProtocol.encode("!"))
                     'C' -> {

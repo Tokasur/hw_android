@@ -133,7 +133,15 @@ begin
             DoTimer:= true;
             end;
         gsSuspend:
+            begin
+            // A network match cannot afford to stop simulating while we are
+            // backgrounded: every other player would wait on our turn frames
+            // forever. Keep ticking, but never draw or swap - the GL surface
+            // is gone while minimized, and the RESTORED handler rebuilds it.
+            if GameType = gmtNet then
+                DoGameTick(Lag);
             exit(false);
+            end;
             end;
 
     if not cOnlyStats then SwapBuffers;
@@ -220,10 +228,9 @@ begin
                                 end;
 {$IFDEF MOBILE}
 (* Suspend game if minimized on mobile.
-NOTE: Mobile doesn't support online multiplayer yet, so it's not a problem.
-BUT: This section WILL become a bug when online multiplayer is added to
-Hedgewars and needs to be rethought. This is because it will cause the
-game to freeze if one online player minimizes Hedgewars. *)
+Rendering stops here, but a network match must keep simulating: DoTimer's
+gsSuspend branch still ticks when GameType is gmtNet, so backgrounding this
+player does not freeze everyone else's game. *)
                         SDL_WINDOWEVENT_MINIMIZED:
                                 begin
                                 previousGameState:= GameState;
