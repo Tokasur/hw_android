@@ -67,7 +67,11 @@ class NetSessionLanTest {
 
     private fun connect(nick: String) {
         NetSession.connect(host, port, nick)
-        waitUntil("lobby as $nick") { NetSession.phase.value == NetSession.Phase.LOBBY }
+        // Generous: these tests open several clients in quick succession, and
+        // a busy machine can make the handshake take a moment.
+        waitUntil("lobby as $nick", timeoutMs = 15_000) {
+            NetSession.phase.value == NetSession.Phase.LOBBY
+        }
     }
 
     /** Connects a bare second client and runs it through the handshake. */
@@ -217,6 +221,77 @@ class NetSessionLanTest {
         waitUntil("peer receives the message") {
             peerSaw("CHAT") { it.getOrNull(1) == nick && it.getOrNull(2) == "bonjour" }
         }
+    }
+
+    /**
+     * The server broadcasts chat to everyone but the sender, so our own line
+     * has to be shown as we send it or it is never seen at all.
+     */
+    @Test
+    fun `our own message appears in our own chat`() {
+        val nick = testNick("echo")
+        connect(nick)
+        NetSession.sendChat("coucou")
+        waitUntil("our line is in the log") {
+            NetSession.lobbyChat.value.any {
+                it.nick == nick && it.text == "coucou" && it.kind == ChatLine.Kind.SAID
+            }
+        }
+    }
+
+    @Test
+    fun `an action is shown as an action, and a command is not echoed`() {
+        connect(testNick("act"))
+        NetSession.sendChat("/me danse")
+        waitUntil("the action is in the log") {
+            NetSession.lobbyChat.value.any { it.text == "danse" && it.kind == ChatLine.Kind.ME }
+        }
+        val before = NetSession.lobbyChat.value.size
+        NetSession.sendChat("/help")
+        Thread.sleep(300)
+        // Whatever the server answers is its own message; we add nothing.
+        assertTrue(
+            "a command must not be echoed as our chat",
+            NetSession.lobbyChat.value.none { it.text == "/help" },
+        )
+        assertTrue(NetSession.lobbyChat.value.size >= before)
+    }
+
+    /**
+     * A successful removal is announced to everyone EXCEPT the client that
+     * asked for it, so the team has to leave our own list right away. Pressing
+     * the button twice used to earn "the team you tried to remove does not
+     * exist".
+     */
+    @Test
+    fun `a team we remove leaves our list at once`() {
+        connect(testNick("rm"))
+        val room = "rm_${System.nanoTime() % 100000}"
+        NetSession.createRoom(room)
+        waitUntil("room joined") { NetSession.phase.value == NetSession.Phase.ROOM }
+
+        val team = org.hedgewars.android.config.Team(
+            name = "Equipe_${System.nanoTime() % 10000}",
+            hogNames = (1..8).map { "Herisson $it" },
+            fort = "Plane",
+        )
+        NetSession.addTeam(team)
+        waitUntil("team accepted") {
+            NetSession.room.value?.teams?.any { it.name == team.name } == true
+        }
+
+        NetSession.removeTeam(team.name)
+        assertTrue(
+            "removed teams must disappear without waiting for the server",
+            NetSession.room.value!!.teams.none { it.name == team.name },
+        )
+
+        // And it can be offered again, which is what a player would do next.
+        NetSession.addTeam(team)
+        waitUntil("team accepted again") {
+            NetSession.room.value?.teams?.any { it.name == team.name } == true
+        }
+        NetSession.partRoom()
     }
 
     @Test

@@ -87,3 +87,4 @@ CLAUDE.md
 __pycache__
 *.pyc
 dist-newstyle
+tools/winbuild/out

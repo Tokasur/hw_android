@@ -124,17 +124,24 @@ object NetSession {
             nick = wantedNick
             resetState()
             _phase.value = Phase.CONNECTING
+            // Everything a socket reports is ignored once it is no longer the
+            // session's socket. Without this, an old connection closing late —
+            // after a quick reconnect, say — would tear down the new one's
+            // state as if it had failed.
+            var self: NetClient? = null
             val c = NetClient(
                 host = host,
                 port = port,
-                onPacket = { handle(it) },
-                onClosed = { reason -> onClosed(reason) },
+                onPacket = { packet -> if (self === client) handle(packet) },
+                onClosed = { reason -> if (self === client) onClosed(reason) },
             )
+            self = c
+            client = c
             try {
                 c.connect()
-                client = c
             } catch (e: Exception) {
                 Log.w(TAG, "connect failed: $e")
+                if (client === c) client = null
                 _phase.value = Phase.IDLE
                 emit(NetEvent.Disconnected(e.message))
             }
@@ -168,6 +175,7 @@ object NetSession {
         _room.value = null
         _motd.value = null
         pendingRoomJoin = null
+        pendingRoomCreated = false
         pendingTeams.clear()
     }
 
@@ -193,15 +201,27 @@ object NetSession {
 
     fun createRoom(name: String, password: String? = null) {
         pendingRoomJoin = name
+        pendingRoomCreated = true
         if (password.isNullOrEmpty()) send("CREATE_ROOM", name)
         else send("CREATE_ROOM", name, password)
     }
 
     fun joinRoom(name: String, password: String? = null) {
         pendingRoomJoin = name
+        pendingRoomCreated = false
         if (password.isNullOrEmpty()) send("JOIN_ROOM", name)
         else send("JOIN_ROOM", name, password)
     }
+
+    /**
+     * Whether the room we are entering is one we just created — remembered
+     * rather than guessed from the room list, because the server announces a
+     * new room to the lobby and confirms our entry as two separate messages,
+     * in no guaranteed order. Guessing made us occasionally join our own room
+     * as a guest, with no settings published and no way to start.
+     */
+    @Volatile
+    private var pendingRoomCreated = false
 
     fun partRoom() {
         send("PART")
@@ -209,6 +229,7 @@ object NetSession {
         // straight away so the button cannot be pressed twice.
         _room.value = null
         _roomChat.value = emptyList()
+        pendingTeams.clear()
         if (_phase.value == Phase.ROOM) _phase.value = Phase.LOBBY
     }
 
@@ -232,9 +253,19 @@ object NetSession {
         send(listOf("ADD_TEAM") + NetConfigCodec.addTeamToNet(team, colorIndex))
     }
 
+    /**
+     * Takes one of our teams back out of the room.
+     *
+     * Removed from our own list right away, like the desktop does: the server
+     * announces a successful removal to everyone EXCEPT whoever asked for it,
+     * so waiting for confirmation would leave the team on screen forever — and
+     * pressing the button again would ask to remove a team that is already
+     * gone, which the server answers with an error.
+     */
     fun removeTeam(name: String) {
         pendingTeams.remove(name)
         send("REMOVE_TEAM", name)
+        _room.value?.let { r -> _room.value = r.copy(teams = r.teams.filterNot { it.name == name }) }
     }
 
     /** Teams we offered, waiting for the server's TEAM_ACCEPTED. */
@@ -246,13 +277,24 @@ object NetSession {
      * "/me" is chat, everything else ("/callvote", "/vote", "/delegate"...)
      * goes to the server as CMD — the same split the desktop chat widget does,
      * and how voting works without a dedicated screen.
+     *
+     * Our own line is shown here, not on the way back: the server broadcasts
+     * chat to everyone in the room EXCEPT the sender (roomOthersChans), so a
+     * message we send never comes back to us. The desktop displays it locally
+     * too. Commands are not echoed — whatever the server has to say about them
+     * arrives as its own message.
      */
     fun sendChat(text: String) {
         if (text.isEmpty()) return
         if (text.startsWith("/") && !text.startsWith("/me ") && text != "/me") {
             send("CMD", text.substring(1))
+            return
+        }
+        send("CHAT", text)
+        if (text.startsWith("/me ")) {
+            addChat(ChatLine(nick, text.removePrefix("/me "), ChatLine.Kind.ME))
         } else {
-            send("CHAT", text)
+            addChat(ChatLine(nick, text, ChatLine.Kind.SAID))
         }
     }
 
@@ -599,7 +641,8 @@ object NetSession {
         val existing = _room.value
         if (existing == null) {
             // First JOINED after CREATE_ROOM/JOIN_ROOM: we are in.
-            val weCreated = pendingRoomJoin != null && _rooms.value.none { it.name == pendingRoomJoin }
+            val weCreated = pendingRoomCreated
+            pendingRoomCreated = false
             val state = RoomState(
                 name = pendingRoomJoin.orEmpty(),
                 isChief = weCreated,
@@ -632,6 +675,7 @@ object NetSession {
     private fun leaveRoomLocally() {
         _room.value = null
         _roomChat.value = emptyList()
+        pendingTeams.clear()
         _phase.value = Phase.LOBBY
     }
 

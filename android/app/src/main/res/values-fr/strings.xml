@@ -433,6 +433,8 @@
     <string name="online_no_teams">Aucune équipe pour l\'instant.</string>
     <string name="online_team_line">%1$d hérissons · %2$s</string>
     <string name="online_team_remove">Retirer</string>
+    <string name="online_team_mine">à toi</string>
+    <string name="online_team_ai_warning">Les équipes avec des étoiles sont jouées par l\'IA de leur propriétaire, pas par une personne.</string>
     <string name="online_add_team">Ajouter une de tes équipes</string>
     <string name="online_ready">Je suis prêt</string>
     <string name="online_not_ready">Finalement non</string>

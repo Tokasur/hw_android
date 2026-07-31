@@ -437,6 +437,8 @@
     <string name="online_no_teams">No teams yet.</string>
     <string name="online_team_line">%1$d hedgehogs · %2$s</string>
     <string name="online_team_remove">Remove</string>
+    <string name="online_team_mine">yours</string>
+    <string name="online_team_ai_warning">Teams with stars are played by their owner\'s AI, not by a person.</string>
     <string name="online_add_team">Add one of your teams</string>
     <string name="online_ready">I am ready</string>
     <string name="online_not_ready">Not ready after all</string>

@@ -24,13 +24,24 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import org.hedgewars.android.R
 import org.hedgewars.android.config.FortPicker
+import org.hedgewars.android.config.GameConfig
+import org.hedgewars.android.config.MapGen
+import org.hedgewars.android.config.Scheme
+import org.hedgewars.android.config.WeaponSet
 import org.hedgewars.android.data.GamePaths
 import org.hedgewars.android.data.MissionsRepository
+import org.hedgewars.android.data.PackContentIndex
 import org.hedgewars.android.data.SchemesRepository
 import org.hedgewars.android.data.TeamsRepository
 import org.hedgewars.android.data.WeaponSetsRepository
 import org.hedgewars.android.net.NetEvent
+import org.hedgewars.android.net.NetGameSetup
 import org.hedgewars.android.net.NetSession
+import org.hedgewars.android.ui.newgame.MapKind
+import org.hedgewars.android.ui.newgame.MapPicker
+import org.hedgewars.android.ui.newgame.ThemePicker
+import org.hedgewars.android.ui.newgame.toGen
+import org.hedgewars.android.ui.common.DifficultyBadge
 import org.hedgewars.android.ui.common.DropdownPicker
 import org.hedgewars.android.ui.common.HwButton
 import org.hedgewars.android.ui.common.HwChip
@@ -54,7 +65,9 @@ fun RoomScreen(nav: NavController) {
     val teamsRepo = remember { TeamsRepository(context) }
     val schemesRepo = remember { SchemesRepository(context) }
     val weaponsRepo = remember { WeaponSetsRepository(context) }
-    val missions = remember { MissionsRepository(GamePaths(context)) }
+    val paths = remember { GamePaths(context) }
+    val packIndex = remember { PackContentIndex(paths.userDataDir) }
+    val missions = remember { MissionsRepository(paths) }
 
     val phase by NetSession.phase.collectAsStateWithLifecycle()
     val room by NetSession.room.collectAsStateWithLifecycle()
@@ -125,36 +138,13 @@ fun RoomScreen(nav: NavController) {
         HwPanel(Modifier.fillMaxWidth().padding(top = 12.dp)) {
             SectionHeader(stringResource(R.string.online_settings))
             if (state.isChief) {
-                DropdownPicker(
-                    label = stringResource(R.string.online_scheme),
-                    options = schemesRepo.all().map { it.name },
-                    selected = state.setup.scheme.name,
-                    onSelected = { NetSession.setScheme(schemesRepo.resolve(it)) },
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                )
-                DropdownPicker(
-                    label = stringResource(R.string.online_weapons),
-                    options = weaponsRepo.all().map { it.name },
-                    selected = state.setup.ammo.name,
-                    onSelected = { NetSession.setAmmo(weaponsRepo.resolve(it)) },
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                )
-                DropdownPicker(
-                    label = stringResource(R.string.online_theme),
-                    options = missions.themes(),
-                    selected = state.setup.theme,
-                    onSelected = { NetSession.setTheme(it) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                MasterSettings(state.setup, paths, packIndex, missions, schemesRepo, weaponsRepo)
             } else {
+                SettingRow(stringResource(R.string.online_map), mapLabel(state.setup))
+                SettingRow(stringResource(R.string.online_theme), state.setup.theme)
                 SettingRow(stringResource(R.string.online_scheme), state.setup.scheme.name)
                 SettingRow(stringResource(R.string.online_weapons), state.setup.ammo.name)
-                SettingRow(stringResource(R.string.online_theme), state.setup.theme)
-                SettingRow(
-                    stringResource(R.string.online_map),
-                    state.setup.map.ifBlank { "—" },
-                )
-                if (state.setup.script != "Normal") {
+                if (state.setup.script != NO_SCRIPT) {
                     SettingRow(stringResource(R.string.online_style), state.setup.script)
                 }
             }
@@ -175,20 +165,29 @@ fun RoomScreen(nav: NavController) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(
-                            team.name,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = HwColors.TextLight,
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                team.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = HwColors.TextLight,
+                            )
+                            // A team can be played by its owner's AI rather
+                            // than by the owner — the desktop shows the bot
+                            // level too. Without it, whoever added a CPU team
+                            // just watches it play.
+                            if (team.difficulty > 0) {
+                                DifficultyBadge(team.difficulty, Modifier.padding(start = 8.dp))
+                            }
+                        }
                         Text(
                             stringResource(
                                 R.string.online_team_line, team.hogCount, team.owner,
-                            ),
+                            ) + if (team.local) " · ${stringResource(R.string.online_team_mine)}" else "",
                             style = MaterialTheme.typography.bodySmall,
-                            color = HwColors.TextMuted,
+                            color = if (team.local) HwColors.Gold else HwColors.TextMuted,
                         )
                     }
-                    if (team.local) {
+                    if (team.local && !state.inGame) {
                         HwChip(
                             text = stringResource(R.string.online_team_remove),
                             selected = false,
@@ -198,8 +197,20 @@ fun RoomScreen(nav: NavController) {
                 }
             }
 
-            val mine = state.teams.filter { it.local }.map { it.name }.toSet()
-            val available = teamsRepo.list().filter { it.name !in mine }
+            if (state.teams.any { it.difficulty > 0 }) {
+                Text(
+                    stringResource(R.string.online_team_ai_warning),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HwColors.TextMuted,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+
+            // Every name already in the room, whoever owns it: the server
+            // allows only one team per name, so offering a taken one would
+            // just earn a refusal.
+            val taken = state.teams.map { it.name }.toSet()
+            val available = teamsRepo.list().filter { it.name !in taken }
             if (available.isNotEmpty() && !state.inGame) {
                 SectionHeader(
                     stringResource(R.string.online_add_team),
@@ -208,7 +219,11 @@ fun RoomScreen(nav: NavController) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (team in available) {
                         HwChip(
-                            text = team.name,
+                            text = if (team.difficulty > 0) {
+                                "${team.name} ${"★".repeat(team.difficulty.coerceAtMost(5))}"
+                            } else {
+                                team.name
+                            },
                             selected = false,
                             onClick = {
                                 // "Random fort" is our own marker; everyone
@@ -251,6 +266,154 @@ fun RoomScreen(nav: NavController) {
         }
     }
 }
+
+/** Room settings the host can change; everyone else sees them read-only. */
+@Composable
+private fun MasterSettings(
+    setup: NetGameSetup,
+    paths: GamePaths,
+    packIndex: PackContentIndex,
+    missions: MissionsRepository,
+    schemesRepo: SchemesRepository,
+    weaponsRepo: WeaponSetsRepository,
+) {
+    val namedMaps = remember { missions.multiplayerMaps() }
+    val themes = remember { missions.themes() }
+    val styles = remember { missions.gameStyles() }
+
+    // Sliders move continuously; publishing every intermediate value would
+    // flood the room with settings nobody asked for. Hold the value here and
+    // send it once the finger settles.
+    var pendingSize by remember(setup.featureSize) { mutableStateOf(setup.featureSize.toFloat()) }
+    LaunchedEffect(pendingSize) {
+        if (pendingSize.toInt() != setup.featureSize) {
+            kotlinx.coroutines.delay(SETTLE_MS)
+            NetSession.setMap(
+                mapgen = setup.mapgen,
+                template = setup.template,
+                mazeSize = setup.mazeSize,
+                featureSize = pendingSize.toInt(),
+                map = setup.map,
+            )
+        }
+    }
+
+    fun publishKind(kind: MapKind) {
+        val map = when (kind) {
+            MapKind.RANDOM -> MAP_RANDOM
+            MapKind.MAZE -> MAP_MAZE
+            MapKind.PERLIN -> MAP_PERLIN
+            MapKind.FORTS -> MAP_FORTS
+            MapKind.NAMED -> namedMaps.firstOrNull() ?: return
+        }
+        NetSession.setMap(
+            mapgen = kind.toGen().id,
+            template = setup.template,
+            mazeSize = setup.mazeSize,
+            featureSize = setup.featureSize,
+            map = map,
+        )
+    }
+
+    MapPicker(
+        dataDir = paths.dataDir,
+        packIndex = packIndex,
+        kind = kindOf(setup),
+        onKind = { publishKind(it) },
+        namedMaps = namedMaps,
+        selectedMap = setup.map.takeIf { setup.isNamedMap },
+        onSelectMap = { name ->
+            NetSession.setMap(
+                mapgen = MapGen.REGULAR.id,
+                template = setup.template,
+                mazeSize = setup.mazeSize,
+                featureSize = setup.featureSize,
+                map = name,
+            )
+        },
+        featureSize = pendingSize,
+        onFeatureSize = { pendingSize = it },
+        fortDistance = pendingSize,
+        onFortDistance = { pendingSize = it },
+        seed = setup.seed,
+        onReseed = { NetSession.setSeed(GameConfig.newSeed()) },
+        // The desktop's own range: this value is read by other players too.
+        featureRange = 1f..25f,
+    )
+
+    SectionHeader(stringResource(R.string.online_theme), Modifier.padding(top = 12.dp))
+    ThemePicker(paths.dataDir, packIndex, themes, setup.theme) { NetSession.setTheme(it) }
+
+    val style = styles.firstOrNull { it.title == setup.script }
+    DropdownPicker(
+        label = stringResource(R.string.online_style),
+        options = listOf(NO_SCRIPT) + styles.map { it.title },
+        selected = setup.script,
+        onSelected = { picked ->
+            NetSession.setScript(picked)
+            // A style's .cfg can pin the scheme and the weapons (the desktop
+            // rule): apply its choice at once, so nobody ends up on a
+            // combination the style cannot play.
+            styles.firstOrNull { it.title == picked }?.let { s ->
+                s.scheme?.let {
+                    val name = if (it == MissionsRepository.GameStyle.LOCKED) Scheme.DEFAULT.name else it
+                    NetSession.setScheme(schemesRepo.resolve(name))
+                }
+                s.weapons?.let {
+                    val name = if (it == MissionsRepository.GameStyle.LOCKED) WeaponSet.DEFAULT.name else it
+                    NetSession.setAmmo(weaponsRepo.resolve(name))
+                }
+            }
+        },
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+    )
+    DropdownPicker(
+        label = stringResource(R.string.online_scheme),
+        options = schemesRepo.all().map { it.name },
+        selected = setup.scheme.name,
+        onSelected = { NetSession.setScheme(schemesRepo.resolve(it)) },
+        enabled = style?.scheme == null,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    )
+    DropdownPicker(
+        label = stringResource(R.string.online_weapons),
+        options = weaponsRepo.all().map { it.name },
+        selected = setup.ammo.name,
+        onSelected = { NetSession.setAmmo(weaponsRepo.resolve(it)) },
+        enabled = style?.weapons == null,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    )
+}
+
+/** Which map mode the room's settings describe. */
+private fun kindOf(setup: NetGameSetup): MapKind = when {
+    setup.isNamedMap -> MapKind.NAMED
+    setup.mapgen == MapGen.MAZE.id -> MapKind.MAZE
+    setup.mapgen == MapGen.PERLIN.id -> MapKind.PERLIN
+    setup.mapgen == MapGen.FORTS.id -> MapKind.FORTS
+    else -> MapKind.RANDOM
+}
+
+@Composable
+private fun mapLabel(setup: NetGameSetup): String = when (kindOf(setup)) {
+    MapKind.NAMED -> setup.map
+    MapKind.MAZE -> stringResource(R.string.map_kind_maze)
+    MapKind.PERLIN -> stringResource(R.string.map_kind_perlin)
+    MapKind.FORTS -> stringResource(R.string.map_kind_forts)
+    MapKind.RANDOM -> stringResource(R.string.map_kind_random)
+}
+
+/** Map tokens the room uses for generated terrain (MapModel.cpp). */
+private const val MAP_RANDOM = "+rnd+"
+private const val MAP_MAZE = "+maze+"
+private const val MAP_PERLIN = "+perlin+"
+private const val MAP_FORTS = "+forts+"
+
+/** The room's game style when there is no script. */
+private const val NO_SCRIPT = "Normal"
+
+/** How long a slider must stay still before its value is published. */
+private const val SETTLE_MS = 400L
 
 @Composable
 private fun SettingRow(label: String, value: String) {

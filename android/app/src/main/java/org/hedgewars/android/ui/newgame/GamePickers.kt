@@ -65,6 +65,12 @@ fun MapPicker(
     onFortDistance: (Float) -> Unit,
     seed: String,
     onReseed: () -> Unit,
+    /**
+     * Range of the terrain-size slider. The network room uses the desktop's
+     * own 1..25, because the value it publishes is read by other players'
+     * clients as well.
+     */
+    featureRange: ClosedFloatingPointRange<Float> = 12f..100f,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Five chips no longer fit a portrait phone: let the row scroll.
@@ -129,9 +135,9 @@ fun MapPicker(
                 Text(stringResource(R.string.map_terrain_size), color = HwColors.TextMuted,
                     style = MaterialTheme.typography.bodySmall)
                 androidx.compose.material3.Slider(
-                    value = featureSize,
+                    value = featureSize.coerceIn(featureRange),
                     onValueChange = onFeatureSize,
-                    valueRange = 12f..100f,
+                    valueRange = featureRange,
                 )
             }
         }
