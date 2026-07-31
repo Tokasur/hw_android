@@ -1,5 +1,7 @@
 package org.hedgewars.android.net
 
+import android.content.Context
+import android.util.Base64
 import android.util.Log
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -7,9 +9,11 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.hedgewars.android.config.ConfigSerializer
 import org.hedgewars.android.config.Scheme
 import org.hedgewars.android.config.Team
 import org.hedgewars.android.config.WeaponSet
+import org.hedgewars.android.game.GameLauncher
 import java.util.concurrent.Executors
 
 /**
@@ -106,6 +110,14 @@ object NetSession {
      *
      * Returns at once; watch [phase] and [events] for the outcome.
      */
+    /**
+     * Gives the session what it needs to launch a match later. Separate from
+     * [connect] so the protocol can be exercised without an Android context.
+     */
+    fun attach(context: Context) {
+        appContext = context.applicationContext
+    }
+
     fun connect(host: String, port: Int, wantedNick: String) {
         control.execute {
             disconnectNow()
@@ -136,6 +148,8 @@ object NetSession {
     private fun disconnectNow() {
         client?.close()
         client = null
+        relay?.close()
+        relay = null
         _phase.value = Phase.IDLE
         resetState()
     }
@@ -327,6 +341,69 @@ object NetSession {
     @Volatile
     var initialSetup: NetGameSetup = NetGameSetup()
 
+    // ----------------------------------------------------------------- match
+
+    @Volatile
+    private var relay: RelayServer? = null
+
+    /**
+     * Application context and style lookup, handed over at connect time: the
+     * session outlives every screen, so it cannot hold on to one.
+     */
+    @Volatile
+    private var appContext: Context? = null
+
+    @Volatile
+    private var scriptForStyle: (String) -> String? = { null }
+
+    /**
+     * Resolves a room's game style ("Random Weapon") to a script path. Set by
+     * the room screen, which is the part that can read the installed data.
+     */
+    fun useStyleResolver(resolver: (String) -> String?) {
+        scriptForStyle = resolver
+    }
+
+    /**
+     * The server says the match starts. Build the engine's configuration from
+     * the room — never from anything local, or the two sides would simulate
+     * different games — open the relay and launch.
+     */
+    private fun onRunGame() {
+        val state = _room.value
+        val context = appContext
+        if (state == null || context == null) {
+            Log.e(TAG, "RUN_GAME with no room to play")
+            send("ROUNDFINISHED", "0")
+            return
+        }
+        if (!state.setup.supported) {
+            emit(NetEvent.Error("This room's map is not supported by this version"))
+            send("ROUNDFINISHED", "0")
+            return
+        }
+        _phase.value = Phase.GAME
+
+        val script = state.setup.script.takeIf { it != "Normal" }?.let { scriptForStyle(it) }
+        val config = ConfigSerializer.netGame(state.setup, state.teams, script)
+
+        val server = RelayServer(
+            send = { fields -> client?.send(fields) },
+            onRoundFinished = { correctly ->
+                send("ROUNDFINISHED", if (correctly) "1" else "0")
+                relay?.close()
+                relay = null
+                // The server clears everyone's ready flag itself, so there is
+                // nothing to send back — just stop being in a game.
+                if (_phase.value == Phase.GAME) _phase.value = Phase.ROOM
+            },
+        )
+        relay?.close()
+        relay = server
+        server.start()
+        GameLauncher(context).launchNetGame(config, server.port, nick)
+    }
+
     // -------------------------------------------------------------- incoming
 
     private fun handle(packet: List<String>) {
@@ -388,8 +465,20 @@ object NetSession {
             "TEAM_COLOR" -> onTeamColor(args)
             "HH_NUM" -> onHogCount(args)
 
-            "RUN_GAME" -> _phase.value = Phase.GAME
-            "ROUND_FINISHED" -> if (_phase.value == Phase.GAME) _phase.value = Phase.ROOM
+            "RUN_GAME" -> onRunGame()
+
+            "EM" -> for (chunk in args) {
+                runCatching { Base64.decode(chunk, Base64.DEFAULT) }
+                    .onSuccess { relay?.toEngine(it) }
+                    .onFailure { Log.w(TAG, "unreadable EM chunk") }
+            }
+
+            "ROUND_FINISHED" -> {
+                // Tells a spectator who joined mid-match to stop fast-
+                // forwarding through the history it was handed.
+                relay?.toEngine(byteArrayOf(1, 'o'.code.toByte()))
+                if (_phase.value == Phase.GAME) _phase.value = Phase.ROOM
+            }
 
             // Sent by official servers for registered nicks. This version has
             // no account support, so say so rather than hanging on a prompt
@@ -417,7 +506,7 @@ object NetSession {
             "INFO" -> addChat(ChatLine("", args.joinToString(" "), ChatLine.Kind.SERVER))
 
             // Parsed and dropped: admin replies and settings we do not surface.
-            "SERVER_VARS", "BANLIST", "REPLAY_START", "EM", "REDIRECT" ->
+            "SERVER_VARS", "BANLIST", "REPLAY_START", "REDIRECT" ->
                 Log.d(TAG, "ignored in this version: $cmd")
 
             else -> Log.d(TAG, "unhandled message: $cmd")

@@ -21,6 +21,7 @@ import org.hedgewars.android.engine.EngineLoader
 import org.hedgewars.android.engine.EngineOutcome
 import org.hedgewars.android.engine.GameConnection
 import org.hedgewars.android.engine.MatchRecords
+import org.hedgewars.android.engine.NetRelayClient
 import org.libsdl.app.SDLActivity
 import org.libsdl.app.SDLSurface
 
@@ -48,6 +49,9 @@ class GameActivity : SDLActivity() {
     /** Set once the end-of-match stats have been written to disk. */
     private var statsBanked = false
     private var demoRecorder: DemoRecorder? = null
+
+    /** Link to the menu process during a network match; null offline. */
+    private var netRelay: NetRelayClient? = null
     private var replay = false
     private var localMatch = false
 
@@ -310,6 +314,15 @@ class GameActivity : SDLActivity() {
             return
         }
 
+        // A network match must keep running while backgrounded, or every other
+        // player waits on our turn. SDL otherwise blocks its whole native loop
+        // on pause, which would stop the engine reading its IPC socket — the
+        // engine's own suspend handling already keeps ticking without drawing
+        // (hwengine.pas), but only if SDL lets it run at all.
+        if (intent.getIntExtra(EXTRA_RELAY_PORT, 0) > 0) {
+            runCatching { android.system.Os.setenv("SDL_ANDROID_BLOCK_ON_PAUSE", "0", true) }
+        }
+
         // Pre-initialize EGL on this thread BEFORE SDL dlopens libgl4es.so.
         // gl4es's ELF constructor calls eglGetDisplay(); running that inside
         // dlopen can deadlock — the dlopen holds the linker lock while EGL's
@@ -361,6 +374,22 @@ class GameActivity : SDLActivity() {
         localMatch = campaignTeam == null
         val recorder = if (Features.REPLAYS && localMatch && !replay) DemoRecorder() else null
         demoRecorder = recorder
+
+        // Network match: the moves of the other players come through a relay
+        // in the menu process, which owns the server connection.
+        val relayPort = intent.getIntExtra(EXTRA_RELAY_PORT, 0)
+        val relay = if (relayPort > 0) {
+            NetRelayClient(relayPort) {
+                // The menu process is gone, so nobody is carrying our moves
+                // any more. Stop cleanly rather than play on alone.
+                Log.w(TAG, "match relay lost, ending the game")
+                EngineOutcome.markError(this, getString(R.string.online_relay_lost))
+                runOnUiThread { if (!isFinishing) finishAndRemoveTask() }
+            }
+        } else {
+            null
+        }
+        netRelay = relay
 
         EngineOutcome.markRunning(this)
         val conn = GameConnection(
@@ -423,10 +452,15 @@ class GameActivity : SDLActivity() {
             varStore = varStore,
             recorder = recorder,
             rawConfig = replayFile?.let { file -> { file.readBytes() } },
+            frameTap = relay?.let { r -> { frame -> r.onEngineFrame(frame) } },
         )
         connection = conn
         conn.start()
         Log.i(TAG, "IPC server listening on 127.0.0.1:${conn.port}")
+        relay?.let {
+            runCatching { it.start(conn) }
+                .onFailure { e -> Log.e(TAG, "could not reach the match relay: $e") }
+        }
 
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -479,6 +513,7 @@ class GameActivity : SDLActivity() {
         quitDialog?.dismiss()
         quitDialog = null
         connection?.close()
+        netRelay?.close()
         if (!ghostRecreation) EngineOutcome.markAbortedByUser(this)
         super.onDestroy()
         // A fresh :game process per match: Pascal globals never leak between
@@ -495,6 +530,8 @@ class GameActivity : SDLActivity() {
         const val EXTRA_CAMPAIGN_TEAM = "org.hedgewars.android.CAMPAIGN_TEAM"
         const val EXTRA_CAMPAIGN_SCOPE = "org.hedgewars.android.CAMPAIGN_SCOPE"
         const val EXTRA_REPLAY_PATH = "org.hedgewars.android.REPLAY_PATH"
+        const val EXTRA_RELAY_PORT = "org.hedgewars.android.RELAY_PORT"
+        const val EXTRA_NICK = "org.hedgewars.android.NICK"
 
         fun intent(
             context: Context,
@@ -507,6 +544,9 @@ class GameActivity : SDLActivity() {
             campaignScope: String? = null,
             /** Demo file to replay instead of playing a new match. */
             replayPath: String? = null,
+            /** Port of the match relay in the menu process; 0 = offline game. */
+            relayPort: Int = 0,
+            nick: String? = null,
         ): Intent =
             Intent(context, GameActivity::class.java)
                 .putExtra(EXTRA_ENGINE_ARGS, engineArgs.toTypedArray())
@@ -516,5 +556,7 @@ class GameActivity : SDLActivity() {
                 .putExtra(EXTRA_CAMPAIGN_TEAM, campaignTeam)
                 .putExtra(EXTRA_CAMPAIGN_SCOPE, campaignScope)
                 .putExtra(EXTRA_REPLAY_PATH, replayPath)
+                .putExtra(EXTRA_RELAY_PORT, relayPort)
+                .putExtra(EXTRA_NICK, nick)
     }
 }

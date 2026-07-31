@@ -442,4 +442,5 @@
     <string name="online_not_ready">Not ready after all</string>
     <string name="online_start">Start the match</string>
     <string name="online_unsupported_map">This room uses a hand-drawn map, which this version cannot play.</string>
+    <string name="online_relay_lost">Lost the connection to the server during the match.</string>
 </resources>

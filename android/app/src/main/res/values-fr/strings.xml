@@ -438,4 +438,5 @@
     <string name="online_not_ready">Finalement non</string>
     <string name="online_start">Lancer la partie</string>
     <string name="online_unsupported_map">Cette salle utilise une carte dessinée à la main, que cette version ne sait pas jouer.</string>
+    <string name="online_relay_lost">Connexion au serveur perdue pendant la partie.</string>
 </resources>

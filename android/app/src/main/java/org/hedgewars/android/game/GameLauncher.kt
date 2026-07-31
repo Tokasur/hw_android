@@ -75,12 +75,23 @@ class GameLauncher(private val context: Context) {
         )
     }
 
+    /**
+     * Network match: the config comes from the room, and the game process is
+     * told where to reach the relay that carries the other players' moves.
+     */
+    fun launchNetGame(config: List<String>, relayPort: Int, nick: String) {
+        launch(config, relayPort = relayPort, nick = nick, rememberForRetry = false)
+    }
+
     private fun launch(
         config: List<String>,
         campaignTeam: String? = null,
         campaignScope: String? = null,
         replayPath: String? = null,
         forcedLocale: String? = null,
+        relayPort: Int = 0,
+        nick: String? = null,
+        rememberForRetry: Boolean = true,
     ) {
         ensureFreshGameProcess(context)
         // Whatever the previous match left behind is stale from here on: the
@@ -125,6 +136,7 @@ class GameLauncher(private val context: Context) {
             width = width,
             height = height,
             localeFile = forcedLocale ?: EngineArgs.localeFileFor(context),
+            nick = nick,
             sound = prefs.sound,
             music = prefs.music,
             showFps = prefs.showFps,
@@ -140,9 +152,13 @@ class GameLauncher(private val context: Context) {
             renderW = renderW, renderH = renderH,
             campaignTeam = campaignTeam, campaignScope = campaignScope,
             replayPath = replayPath,
+            relayPort = relayPort, nick = nick,
         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        // Remembered so a crash-at-start can be relaunched automatically.
-        LastLaunch.record(intent)
+        // Remembered so a crash-at-start can be relaunched automatically —
+        // never for a network match: replaying the launch would start an
+        // engine with no history of the moves already played, and the server
+        // has moved on.
+        if (rememberForRetry) LastLaunch.record(intent)
         context.startActivity(intent)
     }
 

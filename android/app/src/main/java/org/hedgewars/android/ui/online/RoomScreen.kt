@@ -61,6 +61,14 @@ fun RoomScreen(nav: NavController) {
     val chat by NetSession.roomChat.collectAsStateWithLifecycle()
     var notice by remember { mutableStateOf<String?>(null) }
 
+    // The session has to turn the room's style title into a script path when
+    // the match starts, and only this side can read the installed data.
+    LaunchedEffect(Unit) {
+        NetSession.useStyleResolver { title ->
+            missions.gameStyles().firstOrNull { it.title == title }?.script
+        }
+    }
+
     LaunchedEffect(Unit) {
         NetSession.events.collect { event ->
             when (event) {

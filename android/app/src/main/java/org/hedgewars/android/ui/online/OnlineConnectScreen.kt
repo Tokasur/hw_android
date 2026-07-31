@@ -86,6 +86,7 @@ fun OnlineConnectScreen(nav: NavController) {
         if (name.isEmpty() || address.isEmpty()) return
         status = context.getString(R.string.online_connecting)
         NetService.start(context)
+        NetSession.attach(context)
         NetSession.connect(
             host = address.substringBefore(':'),
             port = address.substringAfter(':', "").toIntOrNull() ?: NetProtocol.DEFAULT_PORT,

@@ -1,5 +1,7 @@
 package org.hedgewars.android.config
 
+import org.hedgewars.android.net.NetGameSetup
+import org.hedgewars.android.net.NetTeamEntry
 import java.security.MessageDigest
 
 /**
@@ -13,6 +15,10 @@ import java.security.MessageDigest
 object ConfigSerializer {
 
     const val PLAYER_NAME = "Player"
+
+    /** Generator ids as the room exchanges them (net/hwmap.h MapGenerator). */
+    private const val MAPGEN_MAZE = 1
+    private const val MAPGEN_PERLIN = 2
 
     /** Local game (TL): quick game vs CPU or hotseat multiplayer. */
     fun localGame(cfg: GameConfig): List<String> {
@@ -73,6 +79,95 @@ object ConfigSerializer {
             // Qt sends eammstore when sharedAmmo || !perHogAmmo
             if (s.sharedAmmo || !s.perHogAmmo) cmds += "eammstore"
             cmds += teamCommands(slot, s.initHealth)
+        }
+        return cmds
+    }
+
+    /**
+     * Network game (TN): the room's settings, not this device's.
+     *
+     * Every player builds this same stream from what the room master
+     * published, so it must depend on nothing local. The one thing that
+     * differs per device is which teams it drives: ours run from our input,
+     * the others replay commands coming off the network (erdriven).
+     *
+     * @param scriptPath the room's game style resolved to a script path, or
+     *   null for a plain match.
+     */
+    fun netGame(
+        setup: NetGameSetup,
+        teams: List<NetTeamEntry>,
+        scriptPath: String? = null,
+    ): List<String> {
+        val cmds = mutableListOf("TN")
+        val s = setup.scheme
+
+        // --- map / rules, in the desktop's order (getFullConfig) ---
+        scriptPath?.let { cmds += "escript $it" }
+        if (setup.isNamedMap) cmds += "emap ${setup.map}"
+        cmds += "etheme ${setup.theme}"
+        cmds += "eseed ${setup.seed}"
+        cmds += "e\$gmflags ${s.gameFlags()}"
+        cmds += "e\$damagepct ${s.damagePercent}"
+        cmds += "e\$turntime ${s.turnTimeSec * 1000}"
+        cmds += "e\$inithealth ${s.initHealth}"
+        cmds += "e\$sd_turns ${s.suddenDeathTurns}"
+        cmds += "e\$casefreq ${s.caseFreq}"
+        cmds += "e\$minestime ${s.minesTimeSec * 1000}"
+        cmds += "e\$minesnum ${s.minesNum}"
+        cmds += "e\$minedudpct ${s.mineDudPercent}"
+        cmds += "e\$explosives ${s.explosives}"
+        cmds += "e\$airmines ${s.airMines}"
+        cmds += "e\$sentries ${s.sentries}"
+        cmds += "e\$healthprob ${s.healthCaseProb}"
+        cmds += "e\$hcaseamount ${s.healthCaseAmount}"
+        cmds += "e\$waterrise ${s.waterRise}"
+        cmds += "e\$healthdec ${s.healthDecrease}"
+        cmds += "e\$ropepct ${s.ropePercent}"
+        cmds += "e\$getawaytime ${s.getAwayTime}"
+        cmds += "e\$worldedge ${s.worldEdge}"
+        cmds += "e\$template_filter ${setup.template}"
+        cmds += "e\$feature_size ${setup.featureSize}"
+        cmds += "e\$mapgen ${setup.mapgen}"
+        cmds += "e\$scriptparam ${s.scriptParam}"
+        if (setup.mapgen == MAPGEN_MAZE || setup.mapgen == MAPGEN_PERLIN) {
+            cmds += "e\$maze_size ${setup.mazeSize}"
+        }
+
+        // --- per team: ammo then team definition (commonConfig) ---
+        val w = setup.ammo
+        for (team in teams) {
+            cmds += "eammloadt ${w.loadout}"
+            cmds += "eammprob ${w.probability}"
+            cmds += "eammdelay ${w.delay}"
+            cmds += "eammreinf ${w.crate}"
+            if (s.sharedAmmo || !s.perHogAmmo) cmds += "eammstore"
+            cmds += netTeamCommands(team, s.initHealth)
+        }
+        return cmds
+    }
+
+    /**
+     * One team in a network game (team.cpp teamGameConfig, net branch).
+     *
+     * The hash identifies the owner, and [NetTeamEntry.local] decides whether
+     * the engine takes orders from this device or from the network — get that
+     * backwards and the match desynchronizes on the first turn.
+     */
+    fun netTeamCommands(team: NetTeamEntry, initHealth: Int): List<String> {
+        val color = Team.COLORS[team.colorIndex % Team.COLORS.size]
+        val cmds = mutableListOf<String>()
+        cmds += "eaddteam ${md5Hex(team.owner)} $color ${team.name}"
+        if (!team.local) cmds += "erdriven"
+        cmds += "egrave ${team.grave}"
+        cmds += "efort ${engineFort(team.fort)}"
+        cmds += "evoicepack ${team.voicepack}"
+        cmds += "eflag ${team.flag}"
+        cmds += "eowner ${team.owner}"
+        for (i in 0 until team.hogCount) {
+            val (name, hat) = team.hogs[i]
+            cmds += "eaddhh ${team.difficulty} $initHealth $name"
+            cmds += "ehat $hat"
         }
         return cmds
     }
