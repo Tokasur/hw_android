@@ -1316,13 +1316,19 @@ UpdateModelviewProjection;
 end;
 
 procedure DrawSprite(Sprite: TSprite; X, Y, Frame: LongInt);
-var row, col, numFramesFirstCol: LongInt;
+var row, col, numFramesFirstCol, numCols: LongInt;
 begin
     if SpritesData[Sprite].imageHeight = 0 then
         exit;
     numFramesFirstCol:= SpritesData[Sprite].imageHeight div SpritesData[Sprite].Height;
     row:= Frame mod numFramesFirstCol;
     col:= Frame div numFramesFirstCol;
+    // The rope numbers its nodes without end and expects the frames to repeat.
+    // Texture wrapping used to see to that; sprites are clamped since 1.1.0,
+    // which left every node but the first transparent: an invisible rope.
+    numCols:= SpritesData[Sprite].imageWidth div SpritesData[Sprite].Width;
+    if numCols > 0 then
+        col:= col mod numCols;
     DrawSprite(Sprite, X, Y, col, row);
 end;
 
