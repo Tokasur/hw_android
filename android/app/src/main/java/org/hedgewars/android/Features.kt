@@ -15,11 +15,8 @@ object Features {
 
     /**
      * Online multiplayer: connect to a server, chat in the lobby, set a room
-     * up and play it out.
-     *
-     * Debug builds only for now. The lobby and the room work and are worth
-     * playing with against a real server, but starting a match still goes
-     * nowhere, so released builds must not offer the button.
+     * up and play it out. On since 0.4.0, between Android players only (see
+     * NetProtocol.VERSION).
      */
-    val ONLINE = BuildConfig.DEBUG
+    const val ONLINE = true
 }

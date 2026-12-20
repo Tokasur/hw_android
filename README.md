@@ -41,6 +41,8 @@ Covered by the title block, badge row, and table of contents above. The badges r
 
 All features below were verified in files under android/app/src/main/java/org/hedgewars/android plus engine sources under hedgewars and data under share/hedgewars/Data.
 
+Online multiplayer between Android players since 0.4.0, on the official Hedgewars server or any other address, with lobby, chat, optional room passwords and registered nicknames, in android/app/src/main/java/org/hedgewars/android/ui/online.
+
 Quick game against CPU and local hotseat multiplayer for 2 through 8 teams on one device. Verified in android/app/src/main/java/org/hedgewars/android/ui/newgame/NewGameScreen.kt with team slots carrying color index and hog count, and in android/app/src/main/java/org/hedgewars/android/config/GameConfig.kt with default theme Nature and UUID braced seed. Each seat is human or CPU.
 
 Team selection with 5 AI difficulty levels. Verified in android/app/src/main/java/org/hedgewars/android/config/Team.kt where difficulty 0 means human and 1 through 5 means CPU with 1 strongest, and in android/app/src/main/res/values/strings.xml with labels Brutal and Aggressive and Average and Weak and Very weak and Human. Team editor stores 8 hedgehog names per team, hat, grave, fort, voicepack, flag, verified in the same Team.kt file with MAX_HOGS 8.
@@ -395,7 +397,7 @@ Replay desync fixed in 0.3.0, incompatible with older demos. Symptom in 0.2.9 wa
 
 End-of-match race. Symptom since 0.2.9 was a sometimes missing results screen. Cause is the engine sending q then halting without waiting for the frontend. Workaround banks stats and outcome at hasFinalRankings about three seconds before q in android/app/src/main/java/org/hedgewars/android/game/GameActivity.kt onStats, writes through MatchRecords before the demo because the demo is allowed to lose the race, documented in android/README.md limitations.
 
-Online multiplayer absent. The engine pauses when backgrounded and the mobile build has no net-game loop, stated in hedgewars/hwengine.pas comment Mobile does not support online multiplayer yet. The Kotlin IPC layer isolates local TL handling so a future NetGameConnection can sit beside GameConnection per android/README.md, with protocol groundwork in project_files/frontlib/net/netconn.c and rust/hedgewars-network-protocol. Remaining network risks are catalogued in android/docs/online-readiness.md: missing pack content is fatal in MakeFortsMap, mixed locales desync scripted styles, NetGetNextCmd exact-tick queue can stall, chat frames can reorder, single lastTurnChecksum assumes one turn owner, pause needs shared decision, hiTicks epochs need ordered delivery, local epause and eforcequit must never go on the wire.
+Online multiplayer is between Android players only. Available since 0.4.0 through android/app/src/main/java/org/hedgewars/android/net with the lobby, rooms, room passwords and registered nicknames. Matches against desktop players ended in a desync whose cause is not found yet, so the app announces protocol 1060 instead of 60 in NetProtocol.kt and the server keeps Android and desktop rooms apart. A match cannot be rejoined after losing the connection, and content missing from a room is reported but not downloaded automatically. Known limits are listed in android/docs/online-readiness.md.
 
 Compared with desktop, hand-drawn maps are not exposed because MapGen DRAWN 3 is commented out in android/app/src/main/java/org/hedgewars/android/config/GameConfig.kt, and the video recorder is not exposed per android/README.md. Renderer is GLES 1.1 through gl4es rather than desktop GL2, so Vulkan-only future devices would need the GL2 path ported per the same file. Data is copied out of the APK on first launch at about twice 218 MB transiently; zero-copy PHYSFS mount is the planned optimization per the same file.
 
@@ -414,7 +416,7 @@ android/
   gradle/libs.versions.toml          AGP 8.11.1 with Kotlin 2.1.21 with Compose BOM
   gradle/wrapper/                    Gradle 8.14.3 distribution plus jar plus scripts
   gradlew with gradlew.bat           Wrapper entry points
-  app/build.gradle.kts               App module with SDK 36 plus version 0.3.0 plus signing
+  app/build.gradle.kts               App module with SDK 36 plus version 0.4.0 plus signing
   app/proguard-rules.pro             Proguard rules referenced by release build type
   app/src/main/AndroidManifest.xml   INTERNET plus gamepad feature plus two activities
   app/src/main/cpp/                  C support libraries plus SDL_main shim
@@ -477,7 +479,7 @@ Native debugging: attach lldb through Android Studio with Run with Debug with Na
 
 Engine tests that apply to Android: JVM unit tests run with ./gradlew :app:testDebugUnitTest from directory android per android/README.md, covering EngineProtocol framing with MAX_MESSAGE 255, ConfigSerializer command order, SchemeRanges, WeaponSet SIZE 60, BindsWriter output, DemosRepository TL to TD flip, DlcCatalogParser against content_snapshot.html, PackContentIndex, StatsParser. Host protocol tests run without a device through ./scripts/host-e2e-test.sh for IPC preview and ./scripts/host-replay-loop.sh with record plus replay plus file plus cycle modes for determinism, both backed by Python harnesses in android/scripts. Desktop make test_verbose in .github/workflows/ci.yml does not cover the Android pipeline.
 
-Bug reports should state HEAD hash with date, versionName 0.3.0 with versionCode 300 from android/app/build.gradle.kts, ABI from arm64-v8a with armeabi-v7a with x86_64, device with Android version, install source among sideload APK with -PdataInApp or Play AAB with hw_data, language setting among system with en with fr, uiScale value, gamepad toggle, plus attached HWGameActivity with HWGameConnection logcat slice and user slash Logs game log tail and last_outcome content from filesDir.
+Bug reports should state HEAD hash with date, versionName 0.4.0 with versionCode 400 from android/app/build.gradle.kts, ABI from arm64-v8a with armeabi-v7a with x86_64, device with Android version, install source among sideload APK with -PdataInApp or Play AAB with hw_data, language setting among system with en with fr, uiScale value, gamepad toggle, plus attached HWGameActivity with HWGameConnection logcat slice and user slash Logs game log tail and last_outcome content from filesDir.
 
 ## 15 License and credits
 

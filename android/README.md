@@ -5,17 +5,19 @@ turn-based artillery strategy game. The original Free Pascal engine —
 gameplay, AI, Lua missions, touch interface — runs natively; a new
 Kotlin/Jetpack Compose frontend replaces the desktop Qt frontend.
 
-**v1 scope:** single player against the CPU (quick games, training,
-challenges, scenarios, campaigns) and local hotseat multiplayer (2–8 teams on
-one device), with touch controls and gamepad support. Online multiplayer is
-not part of v1 (the engine does not support it on mobile yet); the groundwork
-and the path to it are described below.
+**Scope:** single player against the CPU (quick games, training, challenges,
+scenarios, campaigns), local hotseat multiplayer (2–8 teams on one device) and,
+since 0.4.0, online multiplayer between Android players, with touch controls
+and gamepad support.
 
 ## What the frontend offers
 
 * **Quick game** against the CPU and **local multiplayer** for 2–8 teams on one
   device, each seat human or CPU (5 AI levels) — pick which of your teams takes
   a seat, its clan colour and its role.
+* **Online multiplayer** on the official Hedgewars server or any other: lobby,
+  chat, rooms (optionally password-protected), registered nicknames. Between
+  Android players only; see the limitations below.
 * **Teams**: create and edit teams (8 hedgehog names, hat, grave, fort, voice,
   flag); a team with no fort of its own gets a different one in every forts
   match, as the desktop does.
@@ -188,8 +190,9 @@ controllers at startup).
 
 * `targetSdk 36` ✔, AAB ✔, 16 KB alignment ✔ (`zipalign -c -P 16 4 …`),
   install-time asset pack ≤ 1.5 GB ✔ (218 MB).
-* `INTERNET` permission is required **only** for the loopback IPC socket;
-  data-safety form: no data collected, no data shared.
+* `INTERNET` permission is required for the loopback IPC socket, the content
+  downloads and online play. Data-safety form: online play sends the nickname,
+  team names and chat to the game server the player connects to.
 * Replace the placeholder `applicationId org.hedgewars.android` if you do not
   control the `org.hedgewars` namespace, set up Play App Signing, bump
   `versionCode` (`major*10000+minor*100+patch`).
@@ -200,12 +203,12 @@ controllers at startup).
 
 ## Known limitations / v2 path
 
-* **Online multiplayer**: the engine pauses when backgrounded and the mobile
-  build has no net-game loop (`hwengine.pas` "Mobile doesn't support online
-  multiplayer yet"). The protocol layer to build against lives in
-  `project_files/frontlib/net/netconn.c` and `rust/hedgewars-network-protocol`;
-  the Kotlin IPC layer here already isolates `TL`-vs-`TN` so a future
-  `NetGameConnection` slots in beside `GameConnection`.
+* **Online multiplayer is between Android players only.** Matches against
+  desktop players ended in a desync, so the app announces its own version
+  (`NetProtocol.VERSION`) and the server keeps the rooms apart. **Raise it by
+  1000 whenever the engine or its data change.** A match cannot be rejoined
+  after losing the connection, and missing content is reported but not
+  downloaded automatically.
 * Data is copied out of the APK on first launch (~2×218 MB on disk). A
   zero-copy `PHYSFS_Io` mount of the APK is the planned optimization.
 * The end-of-match results screen used to go missing now and then, in any
@@ -221,7 +224,7 @@ controllers at startup).
   `bool`, which is read as a full register, while Free Pascal only wrote its
   one-byte `boolean`). Flags crossing that boundary are 32-bit now. See
   [docs/online-readiness.md](docs/online-readiness.md) — the same determinism
-  is what online play will rely on. Demos recorded by an older build do not
+  is what online play relies on. Demos recorded by an older build do not
   replay, and 0.3.0 engines cannot play across the network with older ones.
 * Hand-drawn maps and the video recorder are not exposed.
 * GLES 1.1 renderer (as on iOS); fine everywhere, but Vulkan-only future

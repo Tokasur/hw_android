@@ -273,7 +273,7 @@ automatique. À dérouler avant toute partie publique.
 - Politique de version : le correctif ABI rend les moteurs antérieurs
   incompatibles. Négocier une version de moteur en plus du protocole.
 
-## Problèmes connus et limites (0.4.0-beta4)
+## Problèmes connus et limites (0.4.0)
 
 - **Android et PC ne jouent pas ensemble** : salles séparées (version 1060), une
   partie mixte finissait en désync. Cause non trouvée.
