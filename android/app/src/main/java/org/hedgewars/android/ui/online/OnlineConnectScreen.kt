@@ -58,6 +58,8 @@ fun OnlineConnectScreen(nav: NavController) {
 
     var nick by remember { mutableStateOf(prefs.netNick) }
     var server by remember { mutableStateOf(prefs.netServer) }
+    // Server being connected to: the official one, or the address typed below.
+    var target by remember { mutableStateOf(prefs.netServer) }
     var status by remember { mutableStateOf<String?>(null) }
     var nickTaken by remember { mutableStateOf(false) }
     var retryNick by remember { mutableStateOf("") }
@@ -86,7 +88,7 @@ fun OnlineConnectScreen(nav: NavController) {
                     password = ""
                 }
                 is NetEvent.AuthFailed -> {
-                    accounts.forget(server, event.nick)
+                    accounts.forget(target, event.nick)
                     passwordFor = event.nick
                     passwordWrong = true
                     password = ""
@@ -106,17 +108,17 @@ fun OnlineConnectScreen(nav: NavController) {
             prefs.netNick = NetSession.nick
             prefs.netServer = server.trim()
             typedHash?.let {
-                if (rememberPassword) accounts.save(server, NetSession.nick, it)
-                else accounts.forget(server, NetSession.nick)
+                if (rememberPassword) accounts.save(target, NetSession.nick, it)
+                else accounts.forget(target, NetSession.nick)
             }
             nav.navigate("onlineLobby") { popUpTo("online") { inclusive = true } }
         }
     }
 
-    fun connect(newHash: String? = null) {
+    fun connect(address: String, newHash: String? = null) {
         val name = nick.trim()
-        val address = server.trim()
         if (name.isEmpty() || address.isEmpty()) return
+        target = address
         typedHash = newHash
         status = context.getString(R.string.online_connecting)
         NetService.start(context)
@@ -152,7 +154,15 @@ fun OnlineConnectScreen(nav: NavController) {
                 color = HwColors.TextMuted,
                 modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
             )
+            HwButton(
+                text = stringResource(R.string.online_connect_official),
+                onClick = { connect(NetProtocol.OFFICIAL_SERVER) },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = nick.isNotBlank() && phase != NetSession.Phase.CONNECTING,
+            )
+        }
 
+        HwPanel(Modifier.fillMaxWidth().padding(top = 12.dp)) {
             SectionHeader(stringResource(R.string.online_server))
             OutlinedTextField(
                 value = server,
@@ -166,7 +176,15 @@ fun OnlineConnectScreen(nav: NavController) {
                 stringResource(R.string.online_server_help, NetProtocol.DEFAULT_PORT),
                 style = MaterialTheme.typography.bodySmall,
                 color = HwColors.TextMuted,
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+            )
+            HwButton(
+                text = stringResource(R.string.online_connect),
+                onClick = { connect(server.trim()) },
+                modifier = Modifier.fillMaxWidth(),
+                primary = false,
+                enabled = nick.isNotBlank() && server.isNotBlank() &&
+                    phase != NetSession.Phase.CONNECTING,
             )
         }
 
@@ -178,14 +196,6 @@ fun OnlineConnectScreen(nav: NavController) {
                 modifier = Modifier.padding(top = 12.dp),
             )
         }
-
-        HwButton(
-            text = stringResource(R.string.online_connect),
-            onClick = { connect() },
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-            enabled = nick.isNotBlank() && server.isNotBlank() &&
-                phase != NetSession.Phase.CONNECTING,
-        )
     }
 
     if (nickTaken) {
@@ -209,7 +219,7 @@ fun OnlineConnectScreen(nav: NavController) {
                     onClick = {
                         nick = retryNick.trim()
                         nickTaken = false
-                        NetSession.retryNick(nick, accounts.hash(server, nick))
+                        NetSession.retryNick(nick, accounts.hash(target, nick))
                     },
                 ) { Text(stringResource(R.string.common_ok)) }
             },
@@ -284,7 +294,7 @@ fun OnlineConnectScreen(nav: NavController) {
                             NetSession.submitPassword(hash)
                         } else {
                             nick = registered
-                            connect(hash)
+                            connect(target, hash)
                         }
                     },
                 ) { Text(stringResource(R.string.common_ok)) }

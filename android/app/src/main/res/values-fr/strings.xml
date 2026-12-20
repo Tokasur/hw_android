@@ -393,7 +393,8 @@
     <string name="online_identity">Ton nom</string>
     <string name="online_nick">Pseudo</string>
     <string name="online_nick_help">Visible par les autres joueurs. Il doit être libre sur le serveur.</string>
-    <string name="online_server">Serveur</string>
+    <string name="online_server">Un autre serveur</string>
+    <string name="online_connect_official">Jouer sur le serveur officiel</string>
     <string name="online_server_address">Adresse</string>
     <string name="online_server_placeholder">192.168.0.10</string>
     <string name="online_server_help">Ajoute :port si le serveur n\'utilise pas le %1$d.</string>
@@ -410,6 +411,7 @@
 
     <string name="online_lobby_title">Salon</string>
     <string name="online_rooms">Salles (%1$d)</string>
+    <string name="online_rooms_hidden">%1$d salle(s) PC masquée(s) : Android et PC ne peuvent pas encore jouer ensemble.</string>
     <string name="online_no_rooms">Aucune salle pour l\'instant. Crée la tienne et attends du monde.</string>
     <string name="online_create_room">Créer une salle</string>
     <string name="online_room_name">Nom de la salle</string>

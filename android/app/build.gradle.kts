@@ -24,8 +24,8 @@ android {
         applicationId = "org.hedgewars.android"
         minSdk = 21
         targetSdk = 36
-        versionCode = 391 // major*10000 + minor*100 + patch
-        versionName = "0.4.0-beta2"
+        versionCode = 392 // major*10000 + minor*100 + patch
+        versionName = "0.4.0-beta3"
     }
 
     signingConfigs {

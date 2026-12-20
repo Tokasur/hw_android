@@ -30,6 +30,9 @@ data class RoomInfo(
     /** Password-protected. */
     val locked: Boolean get() = 'p' in flags
 
+    /** Same version as ours; the server refuses entry to any other. */
+    val compatible: Boolean get() = proto == NetProtocol.VERSION
+
     /** The master closed the room to newcomers. */
     val joinsRestricted: Boolean get() = 'j' in flags
 

@@ -6,7 +6,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
+import java.net.Inet4Address
 import java.net.InetSocketAddress
+import java.net.NetworkInterface
 import java.net.Socket
 
 /**
@@ -25,10 +27,19 @@ class NetSessionLanTest {
     private val port: Int
 
     init {
-        val spec = System.getProperty("hw.lanServer") ?: "127.0.0.1:${NetProtocol.DEFAULT_PORT}"
+        val spec = System.getProperty("hw.lanServer") ?: "${ownAddress()}:${NetProtocol.DEFAULT_PORT}"
         host = spec.substringBefore(':')
         port = spec.substringAfter(':', "${NetProtocol.DEFAULT_PORT}").toInt()
     }
+
+    /**
+     * This machine's network address. Not the loopback one: the server makes
+     * whoever comes from there an administrator, and those skip its checks.
+     */
+    private fun ownAddress(): String = NetworkInterface.getNetworkInterfaces().asSequence()
+        .filter { it.isUp && !it.isLoopback }
+        .flatMap { it.inetAddresses.asSequence() }
+        .firstOrNull { it is Inet4Address }?.hostAddress ?: "127.0.0.1"
 
     /** Second client, to watch what the server tells everyone else. */
     private var peer: NetClient? = null
@@ -75,7 +86,7 @@ class NetSessionLanTest {
     }
 
     /** Connects a bare second client and runs it through the handshake. */
-    private fun connectPeer(nick: String): NetClient {
+    private fun connectPeer(nick: String, version: Int = NetProtocol.VERSION): NetClient {
         val c = NetClient(
             host = host, port = port,
             onPacket = { packet ->
@@ -84,7 +95,7 @@ class NetSessionLanTest {
                     "PING" -> peer?.send(listOf("PONG"))
                     "CONNECTED" -> {
                         peer?.send(listOf("NICK", nick))
-                        peer?.send(listOf("PROTO", NetProtocol.VERSION.toString()))
+                        peer?.send(listOf("PROTO", version.toString()))
                     }
                 }
             },
@@ -255,6 +266,33 @@ class NetSessionLanTest {
             NetSession.lobbyChat.value.none { it.text == "/help" },
         )
         assertTrue(NetSession.lobbyChat.value.size >= before)
+    }
+
+    @Test
+    fun `a desktop player cannot enter our room`() {
+        connect(testNick("droid"))
+        val room = "droid ${System.nanoTime() % 100000}"
+        NetSession.createRoom(room)
+        waitUntil("the room") { NetSession.phase.value == NetSession.Phase.ROOM }
+        val desktop = connectPeer(testNick("desktop"), NetProtocol.DESKTOP_VERSION)
+        desktop.send(listOf("JOIN_ROOM", room))
+        waitUntil("the refusal") { peerSaw("WARNING") }
+        assertTrue(!peerSaw("JOINED"))
+        assertEquals(1, NetSession.room.value!!.players.size)
+    }
+
+    @Test
+    fun `we cannot enter a desktop player's room`() {
+        val room = "desktop ${System.nanoTime() % 100000}"
+        val desktop = connectPeer(testNick("desktop"), NetProtocol.DESKTOP_VERSION)
+        desktop.send(listOf("CREATE_ROOM", room))
+        waitUntil("their room") { peerSaw("JOINED") }
+        connect(testNick("droid"))
+        waitUntil("their room in our list") { NetSession.rooms.value.any { it.name == room } }
+        assertTrue(!NetSession.rooms.value.first { it.name == room }.compatible)
+        NetSession.joinRoom(room)
+        Thread.sleep(500)
+        assertEquals(NetSession.Phase.LOBBY, NetSession.phase.value)
     }
 
     /** On a busy server, every stranger logging in would drown the room's chat. */

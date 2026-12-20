@@ -397,7 +397,8 @@
     <string name="online_identity">Your name</string>
     <string name="online_nick">Nickname</string>
     <string name="online_nick_help">Shown to the other players. It has to be free on the server.</string>
-    <string name="online_server">Server</string>
+    <string name="online_server">Another server</string>
+    <string name="online_connect_official">Play on the official server</string>
     <string name="online_server_address">Address</string>
     <string name="online_server_placeholder">192.168.0.10</string>
     <string name="online_server_help">Add :port if the server does not use %1$d.</string>
@@ -414,6 +415,7 @@
 
     <string name="online_lobby_title">Lobby</string>
     <string name="online_rooms">Rooms (%1$d)</string>
+    <string name="online_rooms_hidden">%1$d desktop room(s) hidden: Android and PC players cannot play together yet.</string>
     <string name="online_no_rooms">No rooms yet. Create one and wait for company.</string>
     <string name="online_create_room">Create a room</string>
     <string name="online_room_name">Room name</string>

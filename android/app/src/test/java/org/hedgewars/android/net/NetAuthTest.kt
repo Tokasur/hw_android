@@ -110,7 +110,9 @@ class NetAuthTest {
     @Test
     fun `the proofs match the desktop's`() {
         assertEquals("a355fbc8e19dfa008e8653a472ac9474", hash)
-        val c = NetAuth.Challenge(salt, hash, clientSalt = "{client-salt}")
+        val c = NetAuth.Challenge(
+            salt, hash, clientSalt = "{client-salt}", protocol = NetProtocol.DESKTOP_VERSION,
+        )
         assertEquals("50674f24c88ba33cdb4cf5270d10708cc831853e", c.clientProof)
         assertEquals("75a4cc467cce87c11f09dba82e67802d2c7e1954", c.serverProof)
     }

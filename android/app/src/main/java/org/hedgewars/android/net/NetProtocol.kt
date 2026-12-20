@@ -12,8 +12,24 @@ package org.hedgewars.android.net
  */
 object NetProtocol {
 
-    /** Protocol we speak — CMakeLists HEDGEWARS_PROTO_VER. */
-    const val VERSION = 60
+    /** The desktop's protocol, whose messages we use — CMakeLists HEDGEWARS_PROTO_VER. */
+    const val DESKTOP_VERSION = 60
+
+    /**
+     * Version we announce: the desktop's plus 1000.
+     *
+     * Servers only let a player into rooms of exactly their own version, so
+     * this keeps Android and desktop players in separate rooms on the same
+     * server. Their engines do not compute matches identically yet, and a
+     * match between them ends in a desync.
+     *
+     * Raise it by 1000 in any release that changes the engine or its data:
+     * two Android players on different engines would desync just the same.
+     */
+    const val VERSION = DESKTOP_VERSION + 1000
+
+    /** Where the desktop's "official server" button goes (hwconsts.h). */
+    const val OFFICIAL_SERVER = "netserver.hedgewars.org"
 
     /** Standard server port (hwconsts.h NETGAME_DEFAULT_PORT). */
     const val DEFAULT_PORT = 46631

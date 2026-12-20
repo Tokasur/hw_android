@@ -77,7 +77,9 @@ déchet ne peut plus passer.
 maintenant justes). Les démos enregistrées avec un moteur antérieur à la 0.3.0
 ne se rejouent pas — et un client 0.3.0 ne peut pas jouer en réseau avec un
 client antérieur. Toute future négociation de version doit inclure la version
-du moteur, pas seulement le numéro de protocole (60).
+du moteur, pas seulement le numéro de protocole (60). C'est fait par
+`NetProtocol.VERSION` : 1060, à augmenter de 1000 à chaque changement de moteur
+ou de données. Le serveur sépare alors lui-même les versions.
 
 ## Risques restants, spécifiques au réseau
 

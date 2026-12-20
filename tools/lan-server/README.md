@@ -127,9 +127,9 @@ Deux points de vigilance :
   status` est toujours à jour puisqu'il se connecte à chaque appel.
 - **Les versions de jeu ne se mélangent pas.** Chaque salle porte la version de
   protocole de son créateur, et on ne peut rejoindre qu'une salle de sa propre
-  version. Notre portage est en **protocole 60**, comme Hedgewars 1.1.0 ; les
-  clients 1.0.x sont en 59 : ils se voient dans la liste, sans pouvoir jouer
-  ensemble.
+  version. Hedgewars 1.1.0 est en 60, les 1.0.x en 59, et notre portage s'annonce
+  en **1060** : exprès, pour que joueurs Android et PC ne se mélangent pas tant que
+  leurs moteurs ne calculent pas exactement pareil (`NetProtocol.VERSION`).
 - Le serveur déconnecte un client silencieux depuis ~30 s (contrôle de présence
   toutes les 30 s), et coupe court aux excès de messages (anti-flood sur le
   chat, les messages de partie et les entrées en salle).

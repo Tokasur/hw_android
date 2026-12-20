@@ -113,8 +113,10 @@ fun LobbyScreen(nav: NavController) {
         )
 
         HwPanel(Modifier.fillMaxWidth()) {
-            SectionHeader(stringResource(R.string.online_rooms, rooms.size))
-            if (rooms.isEmpty()) {
+            // Desktop rooms are on the same server but closed to us.
+            val (ours, others) = rooms.partition { it.compatible }
+            SectionHeader(stringResource(R.string.online_rooms, ours.size))
+            if (ours.isEmpty()) {
                 Text(
                     stringResource(R.string.online_no_rooms),
                     style = MaterialTheme.typography.bodyMedium,
@@ -122,7 +124,7 @@ fun LobbyScreen(nav: NavController) {
                 )
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (room in rooms) {
+                    for (room in ours) {
                         RoomRow(room) {
                             if (room.locked) {
                                 password = ""
@@ -133,6 +135,14 @@ fun LobbyScreen(nav: NavController) {
                         }
                     }
                 }
+            }
+            if (others.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.online_rooms_hidden, others.size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HwColors.TextMuted,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
             }
         }
 

@@ -25,15 +25,20 @@ object NetAuth {
     fun passwordHash(password: String): String = ConfigSerializer.md5Hex(password)
 
     /** What we send, and what the server must answer. */
-    class Challenge(serverSalt: String, passwordHash: String, val clientSalt: String = newSalt()) {
+    class Challenge(
+        serverSalt: String,
+        passwordHash: String,
+        val clientSalt: String = newSalt(),
+        private val protocol: Int = NetProtocol.VERSION,
+    ) {
         val clientProof = proof(clientSalt, serverSalt, passwordHash)
         val serverProof = proof(serverSalt, clientSalt, passwordHash)
+
+        private fun proof(salt1: String, salt2: String, passwordHash: String): String =
+            MessageDigest.getInstance("SHA-1")
+                .digest("$salt1$salt2$passwordHash$protocol!hedgewars".toByteArray())
+                .joinToString("") { "%02x".format(it) }
     }
 
     private fun newSalt() = "{${UUID.randomUUID()}}"
-
-    private fun proof(salt1: String, salt2: String, passwordHash: String): String =
-        MessageDigest.getInstance("SHA-1")
-            .digest("$salt1$salt2$passwordHash${NetProtocol.VERSION}!hedgewars".toByteArray())
-            .joinToString("") { "%02x".format(it) }
 }

@@ -100,7 +100,7 @@ class Peer:
             self.send("PONG")
         elif cmd == "CONNECTED":
             self.send("NICK", a.nick)
-            self.send("PROTO", 60)
+            self.send("PROTO", a.proto)
         elif cmd == "LOBBY:JOINED" and a.nick in args:
             self.send("JOIN_ROOM", a.room)
         elif cmd == "JOINED" and a.nick in args:
@@ -270,6 +270,8 @@ def main():
     p.add_argument("--nick", default="pc")
     p.add_argument("--team", default="Bots PC")
     p.add_argument("--difficulty", type=int, default=3, help="1 (strongest) to 5")
+    p.add_argument("--proto", type=int, default=1060,
+                   help="version to announce: 1060 for Android rooms, 60 for desktop ones")
     p.add_argument("--locale", default="en.txt")
     p.add_argument("--timeout", type=int, default=900)
     p.add_argument("--show", action="store_true", help="show the engine window")
