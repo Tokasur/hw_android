@@ -36,6 +36,11 @@ object NetSession {
     /** Chat scrollback kept per view; older lines are dropped. */
     private const val CHAT_LIMIT = 300
 
+    /** The server's own wording (rust/hedgewars-server handlers/strings.rs). */
+    private const val AUTH_FAILED = "Authentication failed"
+
+    private const val SERVER_NOT_GENUINE = "Server authentication error"
+
     enum class Phase {
         IDLE,
         CONNECTING,
@@ -82,6 +87,18 @@ object NetSession {
     @Volatile
     private var client: NetClient? = null
 
+    /** Hash of the password for [nick], if the player gave us one. */
+    @Volatile
+    private var passwordHash: String? = null
+
+    /** Salt of a password request we have not answered yet. */
+    @Volatile
+    private var serverSalt: String? = null
+
+    /** Proof the server still owes us that it knows the password too. */
+    @Volatile
+    private var expectedProof: String? = null
+
     @Volatile
     private var pendingRoomJoin: String? = null
 
@@ -106,7 +123,8 @@ object NetSession {
     // ------------------------------------------------------------ life cycle
 
     /**
-     * Connects to [host]:[port] and asks for [wantedNick].
+     * Connects to [host]:[port] and asks for [wantedNick]. [savedHash] is the
+     * remembered password hash for that nickname on that server, if any.
      *
      * Returns at once; watch [phase] and [events] for the outcome.
      */
@@ -118,11 +136,12 @@ object NetSession {
         appContext = context.applicationContext
     }
 
-    fun connect(host: String, port: Int, wantedNick: String) {
+    fun connect(host: String, port: Int, wantedNick: String, savedHash: String? = null) {
         control.execute {
             disconnectNow()
             nick = wantedNick
             resetState()
+            passwordHash = savedHash
             _phase.value = Phase.CONNECTING
             // Everything a socket reports is ignored once it is no longer the
             // session's socket. Without this, an old connection closing late —
@@ -177,6 +196,9 @@ object NetSession {
         pendingRoomJoin = null
         pendingRoomCreated = false
         pendingTeams.clear()
+        passwordHash = null
+        serverSalt = null
+        expectedProof = null
     }
 
     private fun send(vararg fields: String) {
@@ -194,9 +216,38 @@ object NetSession {
     // --------------------------------------------------------------- actions
 
     /** Answers a [NetEvent.NickTaken] with another name. */
-    fun retryNick(newNick: String) {
+    fun retryNick(newNick: String, savedHash: String? = null) {
         nick = newNick
+        passwordHash = savedHash
         send("NICK", newNick)
+    }
+
+    /** Answers a [NetEvent.PasswordNeeded]. */
+    fun submitPassword(hash: String) {
+        passwordHash = hash
+        answerChallenge()
+    }
+
+    /** Answers the server's password request once both halves are there. */
+    private fun answerChallenge() {
+        val salt = serverSalt ?: return
+        val hash = passwordHash ?: return
+        serverSalt = null
+        val challenge = NetAuth.Challenge(salt, hash)
+        expectedProof = challenge.serverProof
+        send("PASSWORD", challenge.clientProof, challenge.clientSalt)
+    }
+
+    /**
+     * Drops the connection for a reason of our own. Detached first, so the
+     * socket closing behind us cannot report a second, vaguer reason.
+     */
+    private fun abort(event: NetEvent) {
+        val dropped = client
+        client = null
+        dropped?.close()
+        disconnect()
+        emit(event)
     }
 
     fun createRoom(name: String, password: String? = null) {
@@ -522,12 +573,21 @@ object NetSession {
                 if (_phase.value == Phase.GAME) _phase.value = Phase.ROOM
             }
 
-            // Sent by official servers for registered nicks. This version has
-            // no account support, so say so rather than hanging on a prompt
-            // that will never be answered.
+            // This nickname is registered: prove it is ours.
             "ASKPASSWORD" -> {
-                emit(NetEvent.AccountRequired)
-                disconnect()
+                val salt = args.getOrNull(0).orEmpty()
+                if (salt.length < NetAuth.MIN_SALT) {
+                    abort(NetEvent.Error("Bad password request from the server"))
+                } else {
+                    serverSalt = salt
+                    if (passwordHash == null) emit(NetEvent.PasswordNeeded(nick))
+                    else answerChallenge()
+                }
+            }
+
+            "SERVER_AUTH" -> {
+                if (expectedProof != null && args.getOrNull(0) == expectedProof) expectedProof = null
+                else abort(NetEvent.Error(SERVER_NOT_GENUINE))
             }
 
             "NOTICE" -> when (args.getOrNull(0)) {
@@ -541,8 +601,10 @@ object NetSession {
 
             "BYE" -> {
                 val reason = args.getOrNull(0)
-                disconnect()
-                emit(NetEvent.Disconnected(reason))
+                abort(
+                    if (reason == AUTH_FAILED) NetEvent.AuthFailed(nick)
+                    else NetEvent.Disconnected(reason)
+                )
             }
 
             "INFO" -> addChat(ChatLine("", args.joinToString(" "), ChatLine.Kind.SERVER))
@@ -564,7 +626,11 @@ object NetSession {
             addChat(ChatLine(n, "", ChatLine.Kind.JOIN), _lobbyChat)
         }
         // Our own name in the list is the signal that the handshake is done.
-        if (nick in nicks && _phase.value == Phase.CONNECTING) _phase.value = Phase.LOBBY
+        if (nick in nicks && _phase.value == Phase.CONNECTING) {
+            // Let in without the proof it owed us: not the server it claims to be.
+            if (expectedProof != null) abort(NetEvent.Error(SERVER_NOT_GENUINE))
+            else _phase.value = Phase.LOBBY
+        }
     }
 
     private fun onLobbyLeft(args: List<String>) {

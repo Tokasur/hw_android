@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older. net_accounts holds login secrets: see NetAccounts.kt -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="net_accounts.xml" />
+</full-backup-content>

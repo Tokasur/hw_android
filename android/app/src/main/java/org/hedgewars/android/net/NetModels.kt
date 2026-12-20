@@ -146,8 +146,11 @@ sealed class NetEvent {
     data class Kicked(val reason: String) : NetEvent()
 
     /**
-     * The server wants an account password: only official servers do, and this
-     * version has no account support.
+     * [nick] is a registered name and the server wants its password; answer
+     * with submitPassword. Only servers tied to the website's accounts do this.
      */
-    object AccountRequired : NetEvent()
+    data class PasswordNeeded(val nick: String) : NetEvent()
+
+    /** The password was wrong. The server has already hung up on us. */
+    data class AuthFailed(val nick: String) : NetEvent()
 }

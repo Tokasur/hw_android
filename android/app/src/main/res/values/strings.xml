@@ -404,7 +404,11 @@
     <string name="online_connect">Connect</string>
     <string name="online_connecting">Connecting…</string>
     <string name="online_error_disconnected">Connection lost.</string>
-    <string name="online_error_account">This server wants a registered account, which this version cannot do yet.</string>
+    <string name="online_password_title">Registered nickname</string>
+    <string name="online_password_wrong">Wrong password</string>
+    <string name="online_password_body">“%1$s” belongs to a hedgewars.org account. Enter its password, or cancel and pick another nickname.</string>
+    <string name="online_password">Password</string>
+    <string name="online_password_remember">Remember it on this device</string>
     <string name="online_nick_taken_title">Nickname already in use</string>
     <string name="online_nick_taken_body">Somebody on this server is already called that. Pick another one.</string>
 

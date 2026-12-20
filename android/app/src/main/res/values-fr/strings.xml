@@ -400,7 +400,11 @@
     <string name="online_connect">Se connecter</string>
     <string name="online_connecting">Connexion…</string>
     <string name="online_error_disconnected">Connexion perdue.</string>
-    <string name="online_error_account">Ce serveur demande un compte enregistré, ce que cette version ne sait pas encore faire.</string>
+    <string name="online_password_title">Pseudo enregistré</string>
+    <string name="online_password_wrong">Mot de passe incorrect</string>
+    <string name="online_password_body">« %1$s » appartient à un compte hedgewars.org. Entre son mot de passe, ou annule et choisis un autre pseudo.</string>
+    <string name="online_password">Mot de passe</string>
+    <string name="online_password_remember">Le retenir sur cet appareil</string>
     <string name="online_nick_taken_title">Pseudo déjà pris</string>
     <string name="online_nick_taken_body">Quelqu\'un porte déjà ce nom sur ce serveur. Choisis-en un autre.</string>
 

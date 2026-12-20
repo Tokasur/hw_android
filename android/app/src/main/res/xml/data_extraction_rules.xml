@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and newer. net_accounts holds login secrets: see NetAccounts.kt -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="net_accounts.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="net_accounts.xml" />
+    </device-transfer>
+</data-extraction-rules>
