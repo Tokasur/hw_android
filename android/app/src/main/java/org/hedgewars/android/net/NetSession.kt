@@ -174,7 +174,7 @@ object NetSession {
     private fun disconnectNow() {
         client?.close()
         client = null
-        relay?.close()
+        relay?.abort()
         relay = null
         _phase.value = Phase.IDLE
         resetState()
@@ -182,6 +182,8 @@ object NetSession {
 
     private fun onClosed(reason: String?) {
         client = null
+        relay?.abort()
+        relay = null
         _phase.value = Phase.IDLE
         emit(NetEvent.Disconnected(reason))
     }
@@ -298,10 +300,15 @@ object NetSession {
      * The team's fort must already be resolved: "random" is a marker that
      * means something only to us, and the other players would look for a fort
      * by that name and fail.
+     *
+     * A room holds one team per name, and everybody starts out with the same
+     * built-in teams: if the name is taken, ours goes in under another one.
      */
     fun addTeam(team: Team, colorIndex: Int = 0) {
-        pendingTeams[team.name] = team
-        send(listOf("ADD_TEAM") + NetConfigCodec.addTeamToNet(team, colorIndex))
+        val taken = _room.value?.teams?.map { it.name }.orEmpty()
+        val renamed = team.copy(name = NetConfigCodec.freeTeamName(team.name, nick, taken))
+        pendingTeams[renamed.name] = PendingTeam(renamed, team.name)
+        send(listOf("ADD_TEAM") + NetConfigCodec.addTeamToNet(renamed, colorIndex))
     }
 
     /**
@@ -319,8 +326,11 @@ object NetSession {
         _room.value?.let { r -> _room.value = r.copy(teams = r.teams.filterNot { it.name == name }) }
     }
 
-    /** Teams we offered, waiting for the server's TEAM_ACCEPTED. */
-    private val pendingTeams = java.util.concurrent.ConcurrentHashMap<String, Team>()
+    /** A team we offered: what we sent, and what it is called at home. */
+    private class PendingTeam(val team: Team, val originalName: String)
+
+    /** Teams waiting for the server's TEAM_ACCEPTED, by the name we sent. */
+    private val pendingTeams = java.util.concurrent.ConcurrentHashMap<String, PendingTeam>()
 
     /**
      * Sends chat, or a server command when the line starts with '/'.
@@ -457,6 +467,15 @@ object NetSession {
         scriptForStyle = resolver
     }
 
+    /** Set by the room screen: what the match needs and this device lacks. */
+    @Volatile
+    private var missingContent: (NetGameSetup, List<NetTeamEntry>) -> List<String> =
+        { _, _ -> emptyList() }
+
+    fun useContentCheck(check: (NetGameSetup, List<NetTeamEntry>) -> List<String>) {
+        missingContent = check
+    }
+
     /**
      * The server says the match starts. Build the engine's configuration from
      * the room — never from anything local, or the two sides would simulate
@@ -472,6 +491,15 @@ object NetSession {
         }
         if (!state.setup.supported) {
             emit(NetEvent.Error("This room's map is not supported by this version"))
+            send("ROUNDFINISHED", "0")
+            return
+        }
+        // The room screen keeps us from being ready in this case; this is for a
+        // host who changed the settings at the last moment. Playing anyway
+        // would crash (map, theme) or desync the match (style).
+        val missing = missingContent(state.setup, state.teams)
+        if (missing.isNotEmpty()) {
+            emit(NetEvent.Error(missing.joinToString(" · ")))
             send("ROUNDFINISHED", "0")
             return
         }
@@ -794,7 +822,8 @@ object NetSession {
      */
     private fun onTeamAccepted(args: List<String>) {
         val name = args.getOrNull(0) ?: return
-        val team = pendingTeams.remove(name) ?: return
+        val pending = pendingTeams.remove(name) ?: return
+        val team = pending.team
         val hat = team.hat.ifEmpty { "NoHat" }
         val entry = NetTeamEntry(
             name = team.name,
@@ -808,6 +837,7 @@ object NetSession {
                 team.hogNames.getOrElse(i) { "Hedgehog ${i + 1}" } to hat
             },
             local = true,
+            originalName = pending.originalName,
         )
         _room.value?.let { r ->
             _room.value = r.copy(teams = r.teams.filterNot { it.name == name } + entry)

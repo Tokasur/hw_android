@@ -23,6 +23,7 @@ import org.hedgewars.android.config.WeaponSet
 object NetConfigCodec {
 
     /** Hedgehogs per team in the protocol — always 8 slots, even if fewer play. */
+    private const val MAX_TEAM_NAME = 40
     const val HOGS_PER_TEAM = Team.MAX_HOGS
 
     private const val SCHEME_FIELDS = 45
@@ -108,6 +109,21 @@ object NetConfigCodec {
     }
 
     // ------------------------------------------------------------------ team
+
+    /**
+     * [name], or a variant of it that is not in [taken]: first with the
+     * player's [nick], then with a number. Kept to the length and characters
+     * the server accepts in names.
+     */
+    fun freeTeamName(name: String, nick: String, taken: Collection<String>): String {
+        fun free(s: String) = taken.none { it.equals(s, ignoreCase = true) }
+        if (free(name)) return name
+        val suffixes = sequenceOf(" - ${nick.take(16)}") +
+            generateSequence(2) { it + 1 }.map { " $it" }
+        return suffixes
+            .map { name.take(MAX_TEAM_NAME - it.length).trimEnd() + it }
+            .first(::free)
+    }
 
     /**
      * ADD_TEAM payload we send, 23 fields: name, colour, grave, fort,

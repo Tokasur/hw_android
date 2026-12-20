@@ -450,5 +450,12 @@
     <string name="online_not_ready">Not ready after all</string>
     <string name="online_start">Start the match</string>
     <string name="online_unsupported_map">This room uses a hand-drawn map, which this version cannot play.</string>
+    <string name="online_content_map">Map: %1$s</string>
+    <string name="online_content_theme">Theme: %1$s</string>
+    <string name="online_content_style">Style: %1$s</string>
+    <string name="online_content_fort">Fort: %1$s</string>
+    <string name="online_content_missing">You cannot play in this room yet, this is not installed:\n%1$s\nInstall the pack it comes from, or ask the host to pick something else.</string>
+    <string name="online_content_downloaded">This room uses downloaded content:\n%1$s\nEvery player needs the same pack. Those who lack it cannot get ready.</string>
+    <string name="online_content_open">See the packs</string>
     <string name="online_relay_lost">Lost the connection to the server during the match.</string>
 </resources>

@@ -68,6 +68,40 @@ class MissionsRepository(private val dataDir: File, userDataDir: File) {
         return (system + packs.dirsWithFile("Themes/", "theme.cfg")).distinct().sorted()
     }
 
+    /** Everything the engine could load as a map, scripted or not. */
+    private fun allMaps(): List<String> =
+        File(dataDir, "Maps").listFiles { f -> f.isDirectory }?.map { it.name }.orEmpty() +
+            packs.subdirs("Maps/")
+
+    /** Content a network match refers to by name only. Null: nothing of that kind. */
+    data class MatchContent(
+        val map: String? = null,
+        val theme: String? = null,
+        /** Style title, as rooms carry it. */
+        val style: String? = null,
+        val forts: List<String> = emptyList(),
+    ) {
+        val isEmpty get() = map == null && theme == null && style == null && forts.isEmpty()
+    }
+
+    /** The part of [needed] that is not installed here. */
+    fun missing(needed: MatchContent) = MatchContent(
+        map = needed.map?.takeIf { it !in allMaps() },
+        theme = needed.theme?.takeIf { it !in themes() },
+        style = needed.style?.takeIf { s -> gameStyles().none { it.title == s } },
+        forts = forts().let { mine -> needed.forts.filter { it !in mine }.distinct() },
+    )
+
+    /** The part of [needed] that did not ship with the game. */
+    fun downloaded(needed: MatchContent) = MatchContent(
+        map = needed.map?.takeIf { !File(dataDir, "Maps/$it").isDirectory },
+        theme = needed.theme?.takeIf { !File(dataDir, "Themes/$it/theme.cfg").exists() },
+        style = needed.style?.takeIf { s ->
+            gameStyles().none { it.title == s && File(dataDir, it.script).exists() }
+        },
+        forts = needed.forts.filter { !File(dataDir, "Forts/${it}L.png").exists() }.distinct(),
+    )
+
     /**
      * Fort names teams can use: Data/Forts holds one `<name>L.png` per fort
      * (plus an optional mirrored `R`), and packs can add more — the engine

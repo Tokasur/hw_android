@@ -446,5 +446,12 @@
     <string name="online_not_ready">Finalement non</string>
     <string name="online_start">Lancer la partie</string>
     <string name="online_unsupported_map">Cette salle utilise une carte dessinée à la main, que cette version ne sait pas jouer.</string>
+    <string name="online_content_map">Carte : %1$s</string>
+    <string name="online_content_theme">Thème : %1$s</string>
+    <string name="online_content_style">Style : %1$s</string>
+    <string name="online_content_fort">Fort : %1$s</string>
+    <string name="online_content_missing">Tu ne peux pas encore jouer dans cette salle, il te manque :\n%1$s\nInstalle le paquet correspondant, ou demande à l\'hôte de choisir autre chose.</string>
+    <string name="online_content_downloaded">Cette salle utilise du contenu téléchargé :\n%1$s\nTous les joueurs doivent avoir le même paquet. Ceux qui ne l\'ont pas ne peuvent pas se mettre prêts.</string>
+    <string name="online_content_open">Voir les paquets</string>
     <string name="online_relay_lost">Connexion au serveur perdue pendant la partie.</string>
 </resources>

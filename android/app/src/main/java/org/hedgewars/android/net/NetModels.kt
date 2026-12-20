@@ -92,6 +92,8 @@ data class NetTeamEntry(
     val local: Boolean,
     val colorIndex: Int = 0,
     val hogCount: Int = 4,
+    /** For our own teams, the name at home: see NetSession.addTeam. */
+    val originalName: String = name,
 )
 
 /**

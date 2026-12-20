@@ -1,5 +1,6 @@
 package org.hedgewars.android.ui.online
 
+import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,7 @@ import org.hedgewars.android.data.WeaponSetsRepository
 import org.hedgewars.android.net.NetEvent
 import org.hedgewars.android.net.NetGameSetup
 import org.hedgewars.android.net.NetSession
+import org.hedgewars.android.net.NetTeamEntry
 import org.hedgewars.android.ui.newgame.MapKind
 import org.hedgewars.android.ui.newgame.MapPicker
 import org.hedgewars.android.ui.newgame.ThemePicker
@@ -80,6 +82,9 @@ fun RoomScreen(nav: NavController) {
         NetSession.useStyleResolver { title ->
             missions.gameStyles().firstOrNull { it.title == title }?.script
         }
+        NetSession.useContentCheck { setup, teams ->
+            describe(context, missions.missing(contentOf(setup, teams)))
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -102,6 +107,19 @@ fun RoomScreen(nav: NavController) {
 
     val state = room ?: return
 
+    // Rooms carry names, not files: whoever lacks a map or theme would crash
+    // on loading, and whoever lacks the style would play by other rules.
+    val needed = contentOf(state.setup, state.teams)
+    val missing = remember(needed) { describe(context, missions.missing(needed)) }
+    val downloaded = remember(needed) { describe(context, missions.downloaded(needed)) }
+
+    // The host may switch to something we lack after we said we were ready.
+    LaunchedEffect(missing, state.myReady) {
+        if (missing.isNotEmpty() && state.myReady && !state.isChief && !state.inGame) {
+            NetSession.toggleReady()
+        }
+    }
+
     HwScreen(title = state.name, onBack = { NetSession.partRoom() }) {
         notice?.let {
             Text(
@@ -118,6 +136,32 @@ fun RoomScreen(nav: NavController) {
                     stringResource(R.string.online_unsupported_map),
                     style = MaterialTheme.typography.bodyMedium,
                     color = HwColors.Amber,
+                )
+            }
+        }
+
+        if (missing.isNotEmpty()) {
+            HwPanel(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                Text(
+                    stringResource(R.string.online_content_missing, missing.joinToString("\n")),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = HwColors.Amber,
+                )
+                HwButton(
+                    text = stringResource(R.string.online_content_open),
+                    onClick = { nav.navigate("dlc") },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    primary = false,
+                )
+            }
+        } else if (downloaded.isNotEmpty()) {
+            HwPanel(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                Text(
+                    stringResource(
+                        R.string.online_content_downloaded, downloaded.joinToString("\n"),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = HwColors.TextMuted,
                 )
             }
         }
@@ -206,11 +250,10 @@ fun RoomScreen(nav: NavController) {
                 )
             }
 
-            // Every name already in the room, whoever owns it: the server
-            // allows only one team per name, so offering a taken one would
-            // just earn a refusal.
-            val taken = state.teams.map { it.name }.toSet()
-            val available = teamsRepo.list().filter { it.name !in taken }
+            // Only our own count as used: a name taken by someone else is
+            // sorted out by NetSession.addTeam.
+            val used = state.myTeams.map { it.originalName }.toSet()
+            val available = teamsRepo.list().filter { it.name !in used }
             if (available.isNotEmpty() && !state.inGame) {
                 SectionHeader(
                     stringResource(R.string.online_add_team),
@@ -241,7 +284,7 @@ fun RoomScreen(nav: NavController) {
             }
         }
 
-        val canPlay = state.setup.supported && state.myTeams.isNotEmpty()
+        val canPlay = state.setup.supported && missing.isEmpty() && state.myTeams.isNotEmpty()
         if (state.isChief) {
             HwButton(
                 text = stringResource(R.string.online_start),
@@ -266,6 +309,23 @@ fun RoomScreen(nav: NavController) {
         }
     }
 }
+
+/** What playing this match takes, out of what can be downloaded separately. */
+private fun contentOf(setup: NetGameSetup, teams: List<NetTeamEntry>) =
+    MissionsRepository.MatchContent(
+        map = setup.map.takeIf { setup.isNamedMap },
+        theme = setup.theme,
+        style = setup.script.takeIf { it != NO_SCRIPT },
+        // Only drawn, and only fatal when absent, in fort matches.
+        forts = if (setup.mapgen == MapGen.FORTS.id) teams.map { it.fort }.distinct() else emptyList(),
+    )
+
+private fun describe(context: Context, c: MissionsRepository.MatchContent): List<String> =
+    listOfNotNull(
+        c.map?.let { context.getString(R.string.online_content_map, it) },
+        c.theme?.let { context.getString(R.string.online_content_theme, it) },
+        c.style?.let { context.getString(R.string.online_content_style, it) },
+    ) + c.forts.map { context.getString(R.string.online_content_fort, it) }
 
 /** Room settings the host can change; everyone else sees them read-only. */
 @Composable

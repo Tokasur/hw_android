@@ -9,6 +9,8 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Menu-process end of the match relay.
@@ -18,15 +20,26 @@ import java.net.Socket
  * This class is where they become server messages, and where server messages
  * become engine frames.
  *
+ * Key presses are grouped before they go out. Servers count messages, not
+ * bytes, and throw out whoever sends more than about 45 in 10 seconds or 54 in
+ * 25 (rust/hedgewars-server core/flood.rs): one message per key, and a player
+ * on the rope was gone in seconds. Waiting costs the others nothing: commands
+ * carry the tick they belong to, and the engine itself only hands them over
+ * about once a second.
+ *
  * The engine quits the moment a match ends — it calls halt() without waiting
- * for anyone — so nothing here may sit on a buffer: every batch is flushed as
- * soon as the socket goes quiet, and the final 'q' flushes before we tell the
- * server the round is over.
+ * for anyone — so the final 'q' flushes before we tell the server the round is
+ * over.
  */
 class RelayServer(
     private val send: (List<String>) -> Unit,
     private val onRoundFinished: (correctly: Boolean) -> Unit,
+    private val encode: (ByteArray) -> String = { Base64.encodeToString(it, Base64.NO_WRAP) },
 ) : Closeable {
+
+    private val flusher = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "hw-net-flush").apply { isDaemon = true }
+    }
 
     private val server = ServerSocket().apply {
         reuseAddress = true
@@ -39,6 +52,9 @@ class RelayServer(
     private val thread = Thread({ run() }, "hw-net-relay")
 
     @Volatile
+    private var engine: Socket? = null
+
+    @Volatile
     private var out: OutputStream? = null
 
     @Volatile
@@ -46,6 +62,11 @@ class RelayServer(
 
     /** Match commands waiting to go out, already in engine wire format. */
     private val pending = java.io.ByteArrayOutputStream()
+
+    /** Guarded by [pending], like the two below. */
+    private var flushPlanned = false
+    private var sentBefore = false
+    private var lastSent = 0L
 
     fun start() {
         server.soTimeout = ACCEPT_TIMEOUT_MS
@@ -73,6 +94,7 @@ class RelayServer(
         var finished = false
         try {
             val client = server.accept()
+            engine = client
             client.tcpNoDelay = true
             out = client.getOutputStream()
             val input = client.getInputStream()
@@ -92,12 +114,7 @@ class RelayServer(
                     'Q', 'E' -> { finished = true; flush(); onRoundFinished(false) }
 
                     else -> {
-                        if (isMatchCommand(frame)) {
-                            synchronized(pending) { pending.write(lengthPrefixed(frame)) }
-                            // Send once the burst is over, as the desktop does
-                            // at the end of each read.
-                            if (input.available() == 0 || pending.size() >= FLUSH_BYTES) flush()
-                        }
+                        if (isMatchCommand(frame)) enqueue(frame)
                     }
                 }
             }
@@ -110,21 +127,49 @@ class RelayServer(
             // server has to hear it or the room stays stuck in a match.
             if (!finished && !closing) onRoundFinished(false)
             runCatching { server.close() }
+            flusher.shutdown()
         }
     }
 
-    /** Sends everything buffered as one EM message, as the desktop does. */
-    private fun flush() {
-        val bytes = synchronized(pending) {
-            if (pending.size() == 0) return
-            pending.toByteArray().also { pending.reset() }
+    /** Buffers one command and plans the message that will carry it. */
+    private fun enqueue(frame: ByteArray) = synchronized(pending) {
+        pending.write(lengthPrefixed(frame))
+        if (!flushPlanned) {
+            flushPlanned = true
+            val since = (System.nanoTime() - lastSent) / 1_000_000
+            val wait = if (sentBefore) (MIN_INTERVAL_MS - since).coerceAtLeast(BURST_MS) else BURST_MS
+            flusher.schedule({ flush() }, wait, TimeUnit.MILLISECONDS)
         }
-        send(listOf("EM", Base64.encodeToString(bytes, Base64.NO_WRAP)))
+    }
+
+    /**
+     * Sends everything buffered as one EM message, as the desktop does. Sends
+     * under the lock: two threads flush, and the order must hold.
+     */
+    private fun flush(): Unit = synchronized(pending) {
+        flushPlanned = false
+        if (pending.size() == 0) return
+        val bytes = pending.toByteArray()
+        pending.reset()
+        sentBefore = true
+        lastSent = System.nanoTime()
+        send(listOf("EM", encode(bytes)))
     }
 
     override fun close() {
         closing = true
         runCatching { server.close() }
+    }
+
+    /**
+     * The server connection is gone: cuts the engine off too, so that the game
+     * ends with an explanation. Left alone it would wait forever for moves
+     * that can no longer arrive. Not for a round that ended normally, where
+     * the same cut would be reported as a failure.
+     */
+    fun abort() {
+        close()
+        runCatching { engine?.close() }
     }
 
     private fun text(frame: ByteArray) =
@@ -139,7 +184,12 @@ class RelayServer(
     private companion object {
         const val TAG = "HWRelay"
         const val ACCEPT_TIMEOUT_MS = 30_000
-        const val FLUSH_BYTES = 2048
+
+        /** Long enough for the rest of a burst to join its first command. */
+        const val BURST_MS = 20L
+
+        /** At most 42 messages in 25 seconds: under both limits, with room for chat. */
+        const val MIN_INTERVAL_MS = 600L
 
         /**
          * Frames the engine sends to its frontend rather than to the other

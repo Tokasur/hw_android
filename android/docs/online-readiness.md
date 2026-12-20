@@ -272,3 +272,17 @@ automatique. À dérouler avant toute partie publique.
 - Spectateurs et rattrapage (`fastUntilLag`), reconnexion en cours de partie.
 - Politique de version : le correctif ABI rend les moteurs antérieurs
   incompatibles. Négocier une version de moteur en plus du protocole.
+
+## Problèmes connus et limites (0.4.0-beta4)
+
+- **Android et PC ne jouent pas ensemble** : salles séparées (version 1060), une
+  partie mixte finissait en désync. Cause non trouvée.
+- **Contenu téléchargé** : il ne se télécharge pas tout seul. Un joueur à qui il
+  manque la carte, le thème, le style ou un fort est prévenu et ne peut pas se
+  mettre prêt. Deux versions différentes d'un même style ne sont pas détectées.
+- Les schémas et jeux d'armes personnels sont envoyés avec la salle : rien à
+  installer.
+- **Connexion perdue en partie** : la partie s'arrête, on ne peut pas la reprendre.
+
+Le serveur éjecte au-delà d'environ 45 messages de jeu en 10 s ou 54 en 25 s
+(`core/flood.rs`) : `RelayServer` doit toujours grouper les touches.
