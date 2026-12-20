@@ -146,6 +146,12 @@ Aucun n'est corrigé ici : ils ne se manifestent qu'avec plusieurs machines.
   enregistrement et relecture, il donne le tick exact de la première divergence.
   C'est l'outil qui a trouvé le bug ; il servira tel quel pour un desync réseau.
 
+- `android/scripts/host-net-peer.py` : un faux joueur PC. Il entre dans une salle,
+  ajoute une équipe IA et joue la partie avec le moteur PC compilé par
+  `host-replay-loop.sh`, sans fenêtre. Son moteur compare les checksums à chaque
+  fin de tour : `desync=0` veut dire que les deux machines ont calculé la même
+  partie. `host-net-peer.py --room <salle> --server <ip>:46631`.
+
 ## À remonter à l'amont Hedgewars
 
 1. **Le bug ABI booléen Rust/Pascal** — le plus important, et tout frais chez

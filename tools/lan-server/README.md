@@ -1,7 +1,7 @@
 # Serveur de jeu Hedgewars pour le réseau local
 
-Serveur de jeu officiel Hedgewars (celui de `gameServer/`, en Haskell), compilé
-en mode **non officiel** : pas de base de données, pas de compte hedgewars.org,
+Serveur de jeu officiel Hedgewars 1.1.0 (`rust/hedgewars-server/`), compilé en
+mode **non officiel** : pas de base de données, pas de compte hedgewars.org,
 pas de mot de passe. Les joueurs entrent en invité avec un simple pseudo.
 
 Sert à mettre au point le multijoueur en ligne du portage Android sans toucher
@@ -31,9 +31,8 @@ Le binaire, les journaux et le fichier PID vivent dans `~/hedgewars-server/`
 (hors dépôt). Chaque démarrage crée un journal horodaté dans `logs/`, et
 `logs/current.log` pointe vers le dernier.
 
-Prérequis, déjà installés sur ce PC : `ghc`, `cabal-install` (compilation),
-`tshark`, `nmap` (audit). La première compilation prend quelques minutes, les
-suivantes quelques secondes.
+Prérequis, déjà installés sur ce PC : `cargo` (compilation), `tshark`, `nmap`
+(audit). La première compilation prend moins d'une minute.
 
 ## Administrer
 
@@ -84,10 +83,8 @@ puis lancer `hw-admin.py` en local, qui parlera au serveur distant.
 - Un `kick` pose automatiquement un ban de 60 secondes sur l'IP visée. Si le
   joueur est sur la même machine que le serveur, cela bloque aussi les autres
   clients locaux pendant une minute — `unban 127.0.0.1` lève la sanction.
-- **Un administrateur n'est jamais bloqué par un bannissement de pseudo** : la
-  branche « admin » du serveur ne fait pas ce contrôle. Comme l'admin, c'est
-  quiconque se connecte depuis la machine hôte, un ban de pseudo ne se teste pas
-  en local — il faut un vrai client du réseau.
+- **Un pseudo banni n'est pas refusé** : le serveur l'échange contre un pseudo
+  d'invité tiré au hasard. Pour écarter quelqu'un, bannir son adresse.
 
 ## Auditer
 
@@ -130,42 +127,25 @@ Deux points de vigilance :
   status` est toujours à jour puisqu'il se connecte à chaque appel.
 - **Les versions de jeu ne se mélangent pas.** Chaque salle porte la version de
   protocole de son créateur, et on ne peut rejoindre qu'une salle de sa propre
-  version. Notre portage Android est en **protocole 60** (1.1.0-dev) alors que
-  le client PC installé ici (snap Hedgewars 1.0.0) est en **59** : les deux
-  cohabitent sur le serveur et se voient dans la liste, mais ne peuvent pas
-  jouer ensemble. À garder en tête pour l'étape « serveur officiel », où la
-  population est en 1.0.0.
+  version. Notre portage est en **protocole 60**, comme Hedgewars 1.1.0 ; les
+  clients 1.0.x sont en 59 : ils se voient dans la liste, sans pouvoir jouer
+  ensemble.
 - Le serveur déconnecte un client silencieux depuis ~30 s (contrôle de présence
   toutes les 30 s), et coupe court aux excès de messages (anti-flood sur le
   chat, les messages de partie et les entrées en salle).
 
-## Deux correctifs apportés au serveur
+## Un ajout au serveur : `--allow-fast-reconnects`
 
-Le serveur du dépôt a été corrigé sur deux points, sans quoi rien de tout cela
-ne fonctionne. Ils sont dans `gameServer/`, à part et faciles à relire.
-
-**1. L'adresse du client est prise en numérique** (`Utils.hs`, `sockAddr2String`).
-Le serveur faisait une résolution DNS inverse, si bien que `127.0.0.1` devenait
-`localhost` — qui ne figure pas dans la liste des adresses locales : *personne*
-n'obtenait les droits d'administrateur en mode non officiel. Le correctif ajoute
-`NI_NUMERICHOST`. Il rend aussi les bannissements par IP fiables (ils portaient
-sur un nom d'hôte quand il en existait un) et ferme une élévation de privilège :
-sans lui, sur un serveur public, un joueur maître de son enregistrement DNS
-inverse pouvait se déclarer `localhost` et devenir administrateur.
-
-**2. Une option `--allow-fast-reconnects`** (`Opts.hs`, `CoreTypes.hs`,
-`Actions.hs`). Le serveur refuse par défaut plus de deux connexions par machine
-et par tranche de deux minutes, ce qui rend impossible le va-et-vient d'un client
-en cours de développement. L'option lève cette limite ; **elle est désactivée par
-défaut**, donc sans elle le serveur se comporte exactement comme l'officiel.
-`run.sh` la passe puisqu'il s'agit d'un serveur de développement — mettre
-`HW_SERVER_STRICT=1` pour retrouver le comportement d'origine :
+Le serveur refuse plus de 3 connexions par machine en 30 secondes (4 par minute,
+6 en 10 minutes), ce qui rend impossible le va-et-vient d'un client en cours de
+développement. L'option lève cette limite ; **elle est désactivée par défaut**,
+donc sans elle le serveur se comporte exactement comme l'officiel. `run.sh` la
+passe puisqu'il s'agit d'un serveur de développement. Sur le VPS, garder la
+limite :
 
 ```bash
 HW_SERVER_STRICT=1 tools/lan-server/run.sh
 ```
-
-Sur le VPS, laisser la limite active (donc `HW_SERVER_STRICT=1`).
 
 ## Vérifier que tout marche
 
@@ -175,7 +155,7 @@ tools/lan-server/selftest.py
 
 18 contrôles sur un serveur en marche : connexion, droits d'admin en local et
 leur absence depuis le réseau, lobby, création et occupation d'une salle,
-bannissement par pseudo puis levée, kick et son ban temporaire, annonce globale,
+bannissement par pseudo (renommage en invité) puis levée, kick et son ban temporaire, annonce globale,
 cohabitation des protocoles 59 et 60. Les faux clients qu'il crée sont refermés à
 la fin ; il ne laisse aucun bannissement derrière lui.
 

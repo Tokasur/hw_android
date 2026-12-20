@@ -117,11 +117,17 @@ def main():
         admin.ban_nick("banni.*", "selftest", 120)
         time.sleep(0.4)
         try:
+            # Le serveur Rust ne refuse pas un pseudo banni : il l'échange
+            # contre un pseudo d'invité tiré au hasard.
             intrus = player("banni-test", host=lan)
-            check("un invité au pseudo banni est refusé", False, "il est passé !")
+            time.sleep(0.4)
+            vus = admin.snapshot()[0]
+            check("un pseudo banni est remplacé par un pseudo d'invité",
+                  "banni-test" not in vus, "vus : " + ", ".join(sorted(vus)))
             intrus.close()
         except Exception as exc:
-            check("un invité au pseudo banni est refusé", True, str(exc).split("\n")[0])
+            check("un pseudo banni est remplacé par un pseudo d'invité", False,
+                  str(exc).split("\n")[0])
 
         admin.drain()
         admin.ban_list()
@@ -135,10 +141,12 @@ def main():
         time.sleep(0.4)
         try:
             revenu = player("banni-test", host=lan)
-            check("après UNBAN le joueur repasse", revenu.logged_in.is_set())
+            time.sleep(0.4)
+            check("après UNBAN le joueur garde son pseudo",
+                  "banni-test" in admin.snapshot()[0])
             revenu.close()
         except Exception as exc:
-            check("après UNBAN le joueur repasse", False, str(exc).split("\n")[0])
+            check("après UNBAN le joueur garde son pseudo", False, str(exc).split("\n")[0])
 
         print("\n=== 4. Kick ===")
         admin.kick("joueur2")

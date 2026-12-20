@@ -175,7 +175,7 @@ class HWAdminClient:
     def _bye_reason(self, pkt):
         reason = pkt[1] if len(pkt) > 1 else "sans motif"
         if "too fast" in reason.lower():
-            reason += ("\n  → limite anti-reconnexion du serveur (5 connexions / 10 min "
+            reason += ("\n  → limite anti-reconnexion du serveur (6 connexions / 10 min "
                        "par machine).\n     Patiente, ou garde une console interactive "
                        "ouverte plutôt que des commandes uniques.")
         return reason

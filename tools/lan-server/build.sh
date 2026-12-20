@@ -1,45 +1,30 @@
 #!/usr/bin/env bash
-# Compile le serveur de jeu Hedgewars (Haskell) en mode NON officiel et
-# l'installe dans le répertoire d'exécution.
+# Compile le serveur de jeu Hedgewars (Rust, rust/hedgewars-server) en mode NON
+# officiel et l'installe dans le répertoire d'exécution.
 #
-# Mode non officiel = sans le flag cabal « officialServer » : pas de base MySQL,
-# pas de comptes hedgewars.org, pas de mot de passe. Les joueurs entrent en
-# invité avec un simple pseudo. C'est le mode par défaut du projet amont.
+# Mode non officiel = sans la feature cargo « official-server » : pas de base
+# MySQL, pas de comptes hedgewars.org, pas de mot de passe. Les joueurs entrent
+# en invité avec un simple pseudo. C'est le mode par défaut du projet amont.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-SRC_DIR="$REPO_ROOT/gameServer"
+SRC_DIR="$REPO_ROOT/rust/hedgewars-server"
 RUN_DIR="${HW_SERVER_DIR:-$HOME/hedgewars-server}"
-BUILD_DIR="$RUN_DIR/build"
+BUILD_DIR="$RUN_DIR/build-rust"
 
-for tool in cabal ghc; do
-    if ! command -v "$tool" >/dev/null 2>&1; then
-        echo "ERREUR : $tool est introuvable." >&2
-        echo "  sudo apt install ghc cabal-install" >&2
-        exit 1
-    fi
-done
+command -v cargo >/dev/null 2>&1 || PATH="$HOME/.cargo/bin:$PATH"
+if ! command -v cargo >/dev/null 2>&1; then
+    echo "ERREUR : cargo est introuvable (https://rustup.rs)." >&2
+    exit 1
+fi
 
 echo "== Compilation du serveur =="
 echo "   sources : $SRC_DIR"
-echo "   ghc     : $(ghc --numeric-version), cabal $(cabal --numeric-version)"
+echo "   $(rustc --version)"
 
-mkdir -p "$BUILD_DIR"
+cargo build --release --manifest-path "$SRC_DIR/Cargo.toml" --target-dir "$BUILD_DIR"
 
-# L'index des paquets doit exister au moins une fois.
-if [ ! -d "$HOME/.cabal/packages" ] && [ ! -d "${XDG_CACHE_HOME:-$HOME/.cache}/cabal/packages" ]; then
-    echo "== Première utilisation : récupération de l'index des paquets =="
-    cabal update
-fi
-
-cd "$SRC_DIR"
-cabal v2-build exe:hedgewars-server \
-    --flags=-officialServer \
-    --builddir="$BUILD_DIR"
-
-BIN="$(cabal list-bin exe:hedgewars-server --flags=-officialServer --builddir="$BUILD_DIR")"
-
-install -D -m 0755 "$BIN" "$RUN_DIR/hedgewars-server"
+install -D -m 0755 "$BUILD_DIR/release/hedgewars-server" "$RUN_DIR/hedgewars-server"
 mkdir -p "$RUN_DIR/logs"
 
 echo

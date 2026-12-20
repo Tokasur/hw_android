@@ -37,17 +37,17 @@ fi
 
 mkdir -p "$LOG_DIR"
 
-# Le serveur relance « ./hedgewars-server » sur la commande protocole
-# RESTART_SERVER : il faut donc que son répertoire courant soit celui du binaire.
+# Le serveur lit et écrit sa configuration, ses salles fixes et ses relectures
+# dans le répertoire courant : on les garde donc hors du dépôt.
 cd "$RUN_DIR"
 
 LAN_IP="$(ip -4 -o addr show scope global 2>/dev/null | awk '{split($4,a,"/"); print a[1]; exit}')"
 
-# Le serveur refuse par défaut plus de 2 connexions par machine et par tranche
-# de 2 minutes, ce qui rend impossible le va-et-vient d'un client en cours de
+# Le serveur refuse par défaut plus de 3 connexions par machine en 30 secondes
+# (4 par minute, 6 en 10 minutes), ce qui rend impossible le va-et-vient d'un client en cours de
 # développement. On lève la limite sur ce serveur de développement ; mettre
 # HW_SERVER_STRICT=1 pour retrouver le comportement du serveur officiel.
-ARGS=(--port "$PORT" --dedicated True)
+ARGS=(--port "$PORT")
 if [ "${HW_SERVER_STRICT:-0}" != "1" ]; then
     ARGS+=(--allow-fast-reconnects)
 fi
