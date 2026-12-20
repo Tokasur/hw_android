@@ -415,6 +415,7 @@
     <string name="online_no_rooms">Aucune salle pour l\'instant. Crée la tienne et attends du monde.</string>
     <string name="online_create_room">Créer une salle</string>
     <string name="online_room_name">Nom de la salle</string>
+    <string name="online_room_protect">Protéger par un mot de passe</string>
     <string name="online_room_line">%1$d joueur(s) · hôte %2$s</string>
     <string name="online_room_in_game">en partie</string>
     <string name="online_room_locked">mot de passe</string>

@@ -3,10 +3,14 @@ package org.hedgewars.android.ui.online
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -21,6 +25,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -50,14 +56,26 @@ fun LobbyScreen(nav: NavController) {
 
     var creating by remember { mutableStateOf(false) }
     var newRoomName by remember { mutableStateOf("") }
+    var protect by remember { mutableStateOf(false) }
+    var newPassword by remember { mutableStateOf("") }
+    // Room whose password is being asked for; null when none is.
     var passwordFor by remember { mutableStateOf<String?>(null) }
+    var passwordWrong by remember { mutableStateOf(false) }
     var password by remember { mutableStateOf("") }
+    // Last room we asked to enter, to ask again if the server refuses.
+    var joining by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         NetSession.events.collect { event ->
             when (event) {
-                is NetEvent.RoomPasswordNeeded -> password = ""
+                is NetEvent.RoomPasswordNeeded -> {
+                    // Without a password, the room was protected since we last
+                    // saw it; with one, it was the wrong one.
+                    passwordWrong = password.isNotBlank()
+                    password = ""
+                    passwordFor = joining
+                }
                 is NetEvent.Warning -> notice = event.message
                 is NetEvent.Error -> notice = event.message
                 is NetEvent.Kicked -> notice = event.reason
@@ -108,7 +126,12 @@ fun LobbyScreen(nav: NavController) {
 
         HwButton(
             text = stringResource(R.string.online_create_room),
-            onClick = { newRoomName = ""; creating = true },
+            onClick = {
+                newRoomName = ""
+                newPassword = ""
+                protect = false
+                creating = true
+            },
             modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
         )
 
@@ -126,8 +149,10 @@ fun LobbyScreen(nav: NavController) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (room in ours) {
                         RoomRow(room) {
+                            password = ""
+                            passwordWrong = false
+                            joining = room.name
                             if (room.locked) {
-                                password = ""
                                 passwordFor = room.name
                             } else {
                                 NetSession.joinRoom(room.name)
@@ -167,26 +192,54 @@ fun LobbyScreen(nav: NavController) {
             label = stringResource(R.string.online_room_name),
             value = newRoomName,
             onValueChange = { newRoomName = it },
+            complete = !protect || newPassword.isNotBlank(),
             onConfirm = {
                 creating = false
-                NetSession.createRoom(newRoomName.trim())
+                NetSession.createRoom(
+                    newRoomName.trim(),
+                    newPassword.trim().takeIf { protect },
+                )
             },
             onDismiss = { creating = false },
-        )
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleable(
+                        value = protect,
+                        role = Role.Checkbox,
+                        onValueChange = { protect = it },
+                    )
+                    .padding(vertical = 12.dp),
+            ) {
+                Checkbox(checked = protect, onCheckedChange = null)
+                Text(
+                    stringResource(R.string.online_room_protect),
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+            if (protect) {
+                PasswordField(newPassword) { newPassword = it }
+            }
+        }
     }
 
     passwordFor?.let { roomName ->
-        NameDialog(
-            title = stringResource(R.string.online_room_password_title),
-            label = stringResource(R.string.online_room_password),
-            value = password,
-            onValueChange = { password = it },
+        FormDialog(
+            title = stringResource(
+                if (passwordWrong) R.string.online_password_wrong
+                else R.string.online_room_password_title
+            ),
+            enabled = password.isNotBlank(),
             onConfirm = {
                 passwordFor = null
-                NetSession.joinRoom(roomName, password)
+                NetSession.joinRoom(roomName, password.trim())
             },
             onDismiss = { passwordFor = null },
-        )
+        ) {
+            PasswordField(password) { password = it }
+        }
     }
 }
 
@@ -226,6 +279,7 @@ private fun RoomRow(room: RoomInfo, onClick: () -> Unit) {
     }
 }
 
+/** [extra] goes under the name; [complete] says whether it is filled in. */
 @Composable
 private fun NameDialog(
     title: String,
@@ -234,21 +288,51 @@ private fun NameDialog(
     onValueChange: (String) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    complete: Boolean = true,
+    extra: @Composable () -> Unit = {},
+) {
+    FormDialog(title, value.isNotBlank() && complete, onConfirm, onDismiss) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = { Text(label) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        extra()
+    }
+}
+
+/**
+ * Shown in clear: a room password is made up on the spot to be told to
+ * friends. The keyboard type only keeps autocorrect out of it.
+ */
+@Composable
+private fun PasswordField(value: String, onValueChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(stringResource(R.string.online_room_password)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun FormDialog(
+    title: String,
+    enabled: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = {
-            OutlinedTextField(
-                value = value,
-                onValueChange = onValueChange,
-                label = { Text(label) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
+        text = { Column(content = content) },
         confirmButton = {
-            TextButton(enabled = value.isNotBlank(), onClick = onConfirm) {
+            TextButton(enabled = enabled, onClick = onConfirm) {
                 Text(stringResource(R.string.common_ok))
             }
         },

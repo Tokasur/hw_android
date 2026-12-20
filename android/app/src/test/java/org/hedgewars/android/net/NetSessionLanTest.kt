@@ -1,5 +1,9 @@
 package org.hedgewars.android.net
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -266,6 +270,44 @@ class NetSessionLanTest {
             NetSession.lobbyChat.value.none { it.text == "/help" },
         )
         assertTrue(NetSession.lobbyChat.value.size >= before)
+    }
+
+    @Test
+    fun `a protected room only opens with its password`() {
+        connect(testNick("owner"))
+        val room = "locked ${System.nanoTime() % 100000}"
+        NetSession.createRoom(room, "sesame ouvre")
+        waitUntil("the room") { NetSession.phase.value == NetSession.Phase.ROOM }
+        val guest = connectPeer(testNick("guest"))
+        guest.send(listOf("JOIN_ROOM", room))
+        waitUntil("a refusal") { peerSaw("NOTICE") { it[1] == "2" } }
+        guest.send(listOf("JOIN_ROOM", room, "sesame"))
+        waitUntil("another") { peerPackets.toList().count { it == listOf("NOTICE", "2") } == 2 }
+        assertTrue(!peerSaw("JOINED"))
+        guest.send(listOf("JOIN_ROOM", room, "sesame ouvre"))
+        waitUntil("the way in") { peerSaw("JOINED") }
+    }
+
+    @Test
+    fun `we are asked again after a wrong room password`() {
+        val room = "locked ${System.nanoTime() % 100000}"
+        connectPeer(testNick("owner")).send(listOf("CREATE_ROOM", room, "sesame"))
+        waitUntil("their room") { peerSaw("JOINED") }
+        connect(testNick("guest"))
+        waitUntil("the room, marked as locked") {
+            NetSession.rooms.value.any { it.name == room && it.locked }
+        }
+        val asked = java.util.concurrent.atomic.AtomicInteger()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        scope.launch {
+            NetSession.events.collect { if (it is NetEvent.RoomPasswordNeeded) asked.incrementAndGet() }
+        }
+        NetSession.joinRoom(room, "wrong")
+        waitUntil("the question") { asked.get() == 1 }
+        assertEquals(NetSession.Phase.LOBBY, NetSession.phase.value)
+        NetSession.joinRoom(room, "sesame")
+        waitUntil("the way in") { NetSession.phase.value == NetSession.Phase.ROOM }
+        scope.cancel()
     }
 
     @Test

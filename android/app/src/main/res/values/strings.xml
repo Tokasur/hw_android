@@ -419,6 +419,7 @@
     <string name="online_no_rooms">No rooms yet. Create one and wait for company.</string>
     <string name="online_create_room">Create a room</string>
     <string name="online_room_name">Room name</string>
+    <string name="online_room_protect">Protect with a password</string>
     <string name="online_room_line">%1$d player(s) · host %2$s</string>
     <string name="online_room_in_game">playing</string>
     <string name="online_room_locked">password</string>
