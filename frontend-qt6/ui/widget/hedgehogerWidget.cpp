@@ -26,16 +26,12 @@
 CHedgehogerWidget::CHedgehogerWidget(const QImage& im, const QImage& img,
                                      QWidget* parent)
     : ItemNum(im, img, parent, 1) {
-  // TODO: maxHedgehogsPerGame doesn't reset properly and won't match map limits
-  // for now
-  /*if(parent) {
-    pOurFrameTeams = dynamic_cast<FrameTeams*>(parent->parentWidget());
-  }
-  if(pOurFrameTeams->overallHedgehogs + 4 > pOurFrameTeams->maxHedgehogsPerGame)
-  { numItems = pOurFrameTeams->maxHedgehogsPerGame -
-  pOurFrameTeams->overallHedgehogs; } else numItems = 4;
-  pOurFrameTeams->overallHedgehogs += numItems;*/
+  this->setMinimumWidth(48);
+}
 
+CHedgehogerWidget::CHedgehogerWidget(const QIcon& im, const QIcon& img,
+                                     QWidget* parent)
+    : ItemNum(im, img, parent, 1) {
   this->setMinimumWidth(48);
 }
 
@@ -80,17 +76,8 @@ void CHedgehogerWidget::paintEvent(QPaintEvent* event) {
   if ((this->width() >= 11 * numItems + 26) || (numItems == 1))
     ItemNum::paintEvent(event);
   else {
-    int width = this->width() - 38;
     QPainter painter(this);
-
-    for (int i = 0; i < numItems; i++) {
-      QRect target((i * width) / (numItems - 1), i % 2, 25, 35);
-      if (enabled) {
-        painter.drawImage(target, m_im);
-      } else {
-        painter.drawImage(target, m_img);
-      }
-    }
+    paintItems(painter, true);
   }
 
   QPainter painter(this);

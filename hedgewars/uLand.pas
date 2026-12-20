@@ -28,6 +28,7 @@ procedure DrawBottomBorder;
 procedure GenMap;
 procedure GenPreview(out Preview: TPreview);
 procedure GenPreviewAlpha(out Preview: TPreviewAlpha);
+procedure GenPreviewAlphaScaled(Preview: Pointer; pw, ph: LongInt);
 
 implementation
 uses uConsole, uStore, uRandom, uLandObjects, uIO, uLandTexture,
@@ -78,7 +79,7 @@ begin
 
             if (yd < LAND_HEIGHT - 1) and ((yd - yu) >= 16) then
                 copyToXYFromRect(tmpsurf, Surface, x mod tmpsurf^.w, 16, 1, 16, x, yd - 15);
-            if (yu > 0) then
+            if (yu > 0) and (not hasBorder or (yu > LongInt(topY))) then
                 copyToXYFromRect(tmpsurf, Surface, x mod tmpsurf^.w, 0, 1, Min(16, yd - yu + 1), x, yu);
             yd:= yu - 1;
         until yd < 0;
@@ -428,9 +429,26 @@ end;
 
 procedure GenLandSurface;
 var tmpsurf: PSDL_Surface;
-    x,y: Longword;
+    x,y,c: Longword;
 begin
     AddProgress();
+
+    // check for land near top
+    c:= 0;
+    if (GameFlags and gfBorder) <> 0 then
+        hasBorder:= true
+    else
+        for y:= LongWord(topY) to LongWord(topY + 5) do
+            for x:= LongWord(leftX) to LongWord(rightX) do
+                if LandGet(y, x) <> 0 then
+                    begin
+                    inc(c);
+                    if c > LongWord((LAND_WIDTH div 2)) then // avoid accidental triggering
+                        begin
+                        hasBorder:= true;
+                        break;
+                        end;
+                    end;
 
     tmpsurf:= SDL_CreateRGBSurface(SDL_SWSURFACE, LAND_WIDTH, LAND_HEIGHT, 32, RMask, GMask, BMask, AMask);
 
@@ -816,22 +834,24 @@ begin
 
     AddProgress;
 
-// check for land near top
-c:= 0;
-if (GameFlags and gfBorder) <> 0 then
-    hasBorder:= true
-else
-    for y:= LongWord(topY) to LongWord(topY + 5) do
-        for x:= LongWord(leftX) to LongWord(rightX) do
-            if LandGet(y, x) <> 0 then
-                begin
-                inc(c);
-                if c > LongWord((LAND_WIDTH div 2)) then // avoid accidental triggering
+if not hasBorder then
+    begin
+    c:= 0;
+    if (GameFlags and gfBorder) <> 0 then
+        hasBorder:= true
+    else
+        for y:= LongWord(topY) to LongWord(topY + 5) do
+            for x:= LongWord(leftX) to LongWord(rightX) do
+                if LandGet(y, x) <> 0 then
                     begin
-                    hasBorder:= true;
-                    break;
+                    inc(c);
+                    if c > LongWord((LAND_WIDTH div 2)) then // avoid accidental triggering
+                        begin
+                        hasBorder:= true;
+                        break;
+                        end;
                     end;
-                end;
+    end;
 
 // Indestructible map border (top, left, right)
 if hasBorder then
@@ -952,8 +972,7 @@ if (WorldEdge <> weNone) and (not hasBorder) then
 ScriptSetMapGlobals;
 end;
 
-procedure GenPreview(out Preview: TPreview);
-var rh, rw, ox, oy, x, y, xx, yy, t, bit, cbit, lh, lw: LongInt;
+procedure PreparePreviewLand(out rh, rw, ox, oy: LongInt);
 begin
     WriteLnToConsole('Generating preview...');
     case cMapGen of
@@ -961,7 +980,7 @@ begin
         mgMaze: GenerateMazeLand(cFeatureSize, cSeed, SelectTemplate, PathPrefix);
         mgPerlin: begin ResizeLand(4096,2048); GenPerlin; end;
         mgDrawn: begin GenDrawnMap; end;
-        mgForts: MakeFortsPreview();
+        mgForts: MakeFortsPreview;
         mgWfc: GenerateWfcTemplatedLand(cFeatureSize, cSeed, SelectTemplate, PathPrefix);
     else
         OutError('Unknown mapgen', true);
@@ -980,7 +999,7 @@ begin
         rh:= LAND_HEIGHT;
         rw:= LAND_WIDTH
         end;
-    ox:= 0;
+
     if rw < rh*2 then
         begin
         rw:= rh*2;
@@ -989,6 +1008,12 @@ begin
 
     ox:= (rw-LAND_WIDTH) div 2;
     oy:= rh-LAND_HEIGHT;
+end;
+
+procedure GenPreview(out Preview: TPreview);
+var rh, rw, ox, oy, x, y, xx, yy, t, bit, cbit, lh, lw: LongInt;
+begin
+    PreparePreviewLand(rh, rw, ox, oy);
 
     lh:= rh div 128;
     lw:= rw div 32;
@@ -1012,50 +1037,17 @@ begin
 end;
 
 
-procedure GenPreviewAlpha(out Preview: TPreviewAlpha);
+procedure GenPreviewAlphaScaled(Preview: Pointer; pw, ph: LongInt);
 var rh, rw, ox, oy, x, y, xx, yy, t, lh, lw: LongInt;
+    buf: PByteArray;
 begin
-    WriteLnToConsole('Generating preview...');
-    case cMapGen of
-        mgRandom: GenerateOutlineTemplatedLand(cFeatureSize, cSeed, SelectTemplate, PathPrefix);
-        mgMaze: GenerateMazeLand(cFeatureSize, cSeed, SelectTemplate, PathPrefix);
-        mgPerlin: begin ResizeLand(4096,2048); GenPerlin; end;
-        mgDrawn: begin GenDrawnMap; end;
-        mgForts: MakeFortsPreview;
-        mgWfc: GenerateWfcTemplatedLand(cFeatureSize, cSeed, SelectTemplate, PathPrefix);
-    else
-        OutError('Unknown mapgen', true);
-    end;
+    PreparePreviewLand(rh, rw, ox, oy);
+    buf:= PByteArray(Preview);
 
-    ScriptSetMapGlobals;
-
-
-    // strict scaling needed here since preview assumes a rectangle
-    if (cMapGen <> mgDrawn) then
-        begin
-        rh:= max(LAND_HEIGHT, 2048);
-        rw:= max(LAND_WIDTH, 4096);
-        end
-    else
-        begin
-        rh:= LAND_HEIGHT;
-        rw:= LAND_WIDTH
-        end;
-
-    ox:= 0;
-    if rw < rh*2 then
-        begin
-        rw:= rh*2;
-        end;
-    if rh < rw div 2 then rh:= rw * 2;
-
-    ox:= (rw-LAND_WIDTH) div 2;
-    oy:= rh-LAND_HEIGHT;
-
-    lh:= rh div 128;
-    lw:= rw div 256;
-    for y:= 0 to 127 do
-        for x:= 0 to 255 do
+    lh:= max(1, rh div ph);
+    lw:= max(1, rw div pw);
+    for y:= 0 to ph - 1 do
+        for x:= 0 to pw - 1 do
             begin
             t:= 0;
 
@@ -1065,8 +1057,13 @@ begin
                         and (LandGet(yy, xx) <> 0) then
                         inc(t);
 
-            Preview[y, x]:= t * 255 div (lh * lw);
+            buf^[y * pw + x]:= t * 255 div (lh * lw);
             end;
+end;
+
+procedure GenPreviewAlpha(out Preview: TPreviewAlpha);
+begin
+    GenPreviewAlphaScaled(@Preview[0, 0], 256, 128);
 end;
 
 procedure chLandCheck(var s: shortstring);

@@ -41,7 +41,11 @@ impl OutlinePoints {
             size,
             islands: fix_polygons(&outline_template.islands),
             walls: fix_polygons(&outline_template.walls),
-            fill_points: outline_template.fill_points.clone(),
+            fill_points: outline_template
+                .fill_points
+                .iter()
+                .map(|p| play_box.top_left() + *p)
+                .collect(),
             intersections_box: Rect::at_origin(size)
                 .with_margin(size.to_square().width as i32 * -2),
         }
@@ -112,8 +116,8 @@ impl OutlinePoints {
                 let diff_point = ray.start - intersection_point;
                 let t = ray.direction.dot(diff_point);
 
-                if diff_point.max_norm() >= std::i16::MAX as i32 {
-                    Some((t, std::i32::MAX as u32))
+                if diff_point.max_norm() >= i16::MAX as i32 {
+                    Some((t, i32::MAX as u32))
                 } else {
                     let d = diff_point.integral_norm();
 
@@ -313,13 +317,13 @@ impl OutlinePoints {
     }
 
     pub fn mirror(&mut self) {
-        let r = self.size.width as i32 - 1;
+        let r = self.play_box.left() + self.play_box.right();
 
         self.iter_mut().for_each(|p| p.x = r - p.x);
     }
 
     pub fn flip(&mut self) {
-        let t = self.size.height as i32 - 1;
+        let t = self.play_box.top() + self.play_box.bottom();
 
         self.iter_mut().for_each(|p| p.y = t - p.y);
     }

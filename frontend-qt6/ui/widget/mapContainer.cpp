@@ -34,13 +34,16 @@
 #include <QListWidgetItem>
 #include <QMessageBox>
 #include <QPainter>
+#include <QPen>
 #include <QPushButton>
+#include <QRandomGenerator>
 #include <QSlider>
 #include <QStringListModel>
 #include <QTextStream>
 #include <QUuid>
 #include <QVBoxLayout>
 
+#include "DataManager.h"
 #include "HWApplication.h"
 #include "ThemeModel.h"
 #include "hwconsts.h"
@@ -65,7 +68,7 @@ HWMapContainer::HWMapContainer(QWidget *parent)
   m_withoutDLC = false;
   m_missingMap = false;
 
-  hhSmall.load(QStringLiteral(":/res/hh_small.png"));
+  hhSmall = DataManager::loadHiDpiIcon(QStringLiteral(":/res/hh_small.png"));
   hhLimit = 18;
   templateFilter = 0;
   m_master = true;
@@ -412,27 +415,38 @@ void HWMapContainer::addInfoToPreview(const QPixmap &image) {
 void HWMapContainer::addInfoToPreview(const QPixmap &image,
                                       const QLinearGradient &linearGrad,
                                       bool drawHHLimit) {
-  QPixmap finalImage = QPixmap(image.size());
+  const qreal dpr = qMax<qreal>(1.0, mapPreview->devicePixelRatioF());
+  const QSize logicalSize = image.deviceIndependentSize().toSize();
+  QPixmap finalImage((QSizeF(logicalSize) * dpr).toSize());
+  finalImage.setDevicePixelRatio(dpr);
   QPainter p(&finalImage);
+  p.setRenderHint(QPainter::SmoothPixmapTransform, true);
 
-  p.fillRect(finalImage.rect(), linearGrad);
-  p.drawPixmap(finalImage.rect(), image);
+  const QRect logicalRect(QPoint(0, 0), logicalSize);
+  p.fillRect(logicalRect, linearGrad);
+  p.setRenderHint(QPainter::SmoothPixmapTransform,
+                  image.devicePixelRatioF() > dpr);
+  p.drawPixmap(logicalRect, image);
+  p.setRenderHint(QPainter::SmoothPixmapTransform, false);
 
   if (drawHHLimit) {
-    p.setPen(QColor(0xff, 0xcc, 0x00));
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setPen(QPen(QColor(0xff, 0xcc, 0x00), 1, Qt::SolidLine, Qt::SquareCap,
+                  Qt::MiterJoin));
     p.setBrush(QColor(0, 0, 0));
     p.setFont(QFont(QStringLiteral("MS Shell Dlg"), 10));
 
-    p.drawRect(finalImage.rect().width() - hhSmall.rect().width() - 28, 3, 40,
-               20);
+    const QSize hhSize = hhSmall.availableSizes().value(0, QSize(15, 15));
+    p.drawRect(QRectF(logicalRect.width() - hhSize.width() - 28 + 0.5, 3.5, 40,
+                      20));
 
     QString text =
         (hhLimit > 0) ? QString::number(hhLimit) : QStringLiteral("?");
-    p.drawText(finalImage.rect().width() - hhSmall.rect().width() - 14 -
+    p.drawText(logicalRect.width() - hhSize.width() - 14 -
                    (hhLimit > 9 ? 10 : 0),
                18, text);
-    p.drawPixmap(finalImage.rect().width() - hhSmall.rect().width() - 5, 5,
-                 hhSmall.rect().width(), hhSmall.rect().height(), hhSmall);
+    p.drawPixmap(logicalRect.width() - hhSize.width() - 5, 5,
+                 hhSmall.pixmap(hhSize, dpr));
   }
 
   // Set the map preview image. Make sure it is always colored the same,
@@ -441,7 +455,7 @@ void HWMapContainer::addInfoToPreview(const QPixmap &image,
   mapPreviewIcon.addPixmap(finalImage, QIcon::Normal);
   mapPreviewIcon.addPixmap(finalImage, QIcon::Disabled);
   mapPreview->setIcon(mapPreviewIcon);
-  mapPreview->setIconSize(finalImage.size());
+  mapPreview->setIconSize(logicalSize);
 }
 
 void HWMapContainer::askForGeneratedPreview() {
@@ -450,8 +464,10 @@ void HWMapContainer::askForGeneratedPreview() {
   connect(pMap, &HWMap::HHLimitReceived, this, &HWMapContainer::setHHLimit);
   connect(pMap, &QObject::destroyed, this,
           &HWMapContainer::onPreviewMapDestroyed);
+  const int previewScale = (mapPreview->devicePixelRatioF() > 1.0) ? 2 : 1;
   pMap->getImage(m_seed, getTemplateFilter(), get_mapgen(), getMazeSize(),
-                 getDrawnMapData(), m_script, m_scriptparam, m_mapFeatureSize);
+                 getDrawnMapData(), m_script, m_scriptparam, m_mapFeatureSize,
+                 previewScale);
 
   setHHLimit(0);
 
@@ -608,20 +624,24 @@ void HWMapContainer::setRandomMap() {
     case MapModel::MissionMap:
       if (m_withoutDLC) {
         mmodel = m_missionMapModel->withoutDLC();
-        missionMapChanged(
-            mmodel->mapToSource(mmodel->index(rand() % mmodel->rowCount(), 0)));
-      } else
+        if (mmodel->rowCount() > 0)
+          missionMapChanged(mmodel->mapToSource(mmodel->index(
+              QRandomGenerator::global()->bounded(mmodel->rowCount()), 0)));
+      } else if (m_missionMapModel->rowCount() > 0)
         missionMapChanged(m_missionMapModel->index(
-            rand() % m_missionMapModel->rowCount(), 0));
+            QRandomGenerator::global()->bounded(m_missionMapModel->rowCount()),
+            0));
       break;
     case MapModel::StaticMap:
       if (m_withoutDLC) {
         mmodel = m_staticMapModel->withoutDLC();
-        staticMapChanged(
-            mmodel->mapToSource(mmodel->index(rand() % mmodel->rowCount(), 0)));
-      } else
-        staticMapChanged(
-            m_staticMapModel->index(rand() % m_staticMapModel->rowCount(), 0));
+        if (mmodel->rowCount() > 0)
+          staticMapChanged(mmodel->mapToSource(mmodel->index(
+              QRandomGenerator::global()->bounded(mmodel->rowCount()), 0)));
+      } else if (m_staticMapModel->rowCount() > 0)
+        staticMapChanged(m_staticMapModel->index(
+            QRandomGenerator::global()->bounded(m_staticMapModel->rowCount()),
+            0));
       break;
     default:
       break;
@@ -646,7 +666,7 @@ void HWMapContainer::setRandomTheme() {
     tmodel = m_themeModel->withoutHidden();
 
   if (!tmodel->rowCount()) return;
-  quint32 themeNum = rand() % tmodel->rowCount();
+  int themeNum = QRandomGenerator::global()->bounded(tmodel->rowCount());
   updateTheme(tmodel->index(themeNum, 0));
   Q_EMIT themeChanged(m_theme);
 }

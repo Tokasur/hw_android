@@ -18,7 +18,10 @@ echo "== Staging Data -> $DST"
 rm -rf "$DST/Data" "$DST/Data.manifest"
 mkdir -p "$DST"
 
+# *@2x sprites are only read when HiDPI scaling is on, which the engine keeps
+# off on Android (uStore.pas, UpdateScreenSizeFromWindow).
 rsync -a \
+    --exclude '*@2x*' \
     --exclude 'CMakeLists.txt' \
     --exclude '*.cmake' \
     --exclude 'CMakeFiles' \

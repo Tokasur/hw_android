@@ -27,25 +27,43 @@ if(TARGET WrapOpenGL::WrapOpenGL AND NOT TARGET OpenGL::GL)
 endif()
 
 # server messages localization
-file(GLOB ServerSources ${CMAKE_CURRENT_SOURCE_DIR}/../gameServer/*.hs)
-foreach(hsfile ${ServerSources})
-    file(READ ${hsfile} hs)
-    string(REGEX MATCHALL "loc *\"[^\n\"]+\"" locs ${hs})
+file(GLOB_RECURSE ServerSources CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/../rust/hedgewars-server/src/*.rs"
+)
+set(serverlocs)
+foreach(rsfile ${ServerSources})
+    file(READ "${rsfile}" rs)
+    string(REGEX MATCHALL "loc[ \t\r\n]*\\([ \t\r\n]*\"([^\"\\\\]|\\\\.)*\"" locs "${rs}")
     foreach(str ${locs})
-        string(REGEX REPLACE "loc *\"([^\n\"]+)\"" "QT_TRANSLATE_NOOP(\"server\", \"\\1\")" s ${str})
-        list(APPEND serverlocs ${s})
-    endforeach(str)
-endforeach(hsfile)
+        string(REGEX REPLACE "^loc[ \t\r\n]*\\([ \t\r\n]*\"(([^\"\\\\]|\\\\.)*)\"$" "QT_TRANSLATE_NOOP(\"server\", \"\\1\")" s "${str}")
+        list(APPEND serverlocs "${s}")
+    endforeach()
+endforeach()
 
-list(REMOVE_DUPLICATES serverlocs)
-list(GET serverlocs 0 firstline)
-list(REMOVE_AT serverlocs 0)
 set(locsout "const char * serverMessages[] = {\n")
-foreach(l ${serverlocs})
-    list(APPEND locsout ${l} ",\n")
-endforeach(l)
-list(APPEND locsout ${firstline} "\n}\\;\n")
-file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/servermessages.h ${locsout})
+if(serverlocs)
+    list(REMOVE_DUPLICATES serverlocs)
+    list(SORT serverlocs)
+    list(POP_BACK serverlocs lastline)
+    foreach(l ${serverlocs})
+        string(APPEND locsout "    ${l},\n")
+    endforeach()
+    string(APPEND locsout "    ${lastline}\n};\n")
+else()
+    string(APPEND locsout "    nullptr\n};\n")
+endif()
+
+set(servermessages_file "${CMAKE_CURRENT_BINARY_DIR}/servermessages.h")
+set(servermessages_write TRUE)
+if(EXISTS "${servermessages_file}")
+    file(READ "${servermessages_file}" existing_servermessages)
+    if(existing_servermessages STREQUAL "${locsout}")
+        set(servermessages_write FALSE)
+    endif()
+endif()
+if(servermessages_write)
+    file(WRITE "${servermessages_file}" "${locsout}")
+endif()
 
 
 # Credits localization
@@ -303,6 +321,42 @@ qt_add_executable(hedgewars
     ${CMAKE_CURRENT_BINARY_DIR}/creditsmessages.h
 )
 
+qt_add_translations(hedgewars
+    TS_FILES
+    ../share/hedgewars/Data/Locale/hedgewars_bg.ts
+    ../share/hedgewars/Data/Locale/hedgewars_cs.ts
+    ../share/hedgewars/Data/Locale/hedgewars_da.ts
+    ../share/hedgewars/Data/Locale/hedgewars_de.ts
+    ../share/hedgewars/Data/Locale/hedgewars_el.ts
+    ../share/hedgewars/Data/Locale/hedgewars_en.ts
+    ../share/hedgewars/Data/Locale/hedgewars_es.ts
+    ../share/hedgewars/Data/Locale/hedgewars_fi.ts
+    ../share/hedgewars/Data/Locale/hedgewars_fr.ts
+    ../share/hedgewars/Data/Locale/hedgewars_gd.ts
+    ../share/hedgewars/Data/Locale/hedgewars_gl.ts
+    ../share/hedgewars/Data/Locale/hedgewars_hu.ts
+    ../share/hedgewars/Data/Locale/hedgewars_it.ts
+    ../share/hedgewars/Data/Locale/hedgewars_ja.ts
+    ../share/hedgewars/Data/Locale/hedgewars_ko.ts
+    ../share/hedgewars/Data/Locale/hedgewars_lt.ts
+    ../share/hedgewars/Data/Locale/hedgewars_ms.ts
+    ../share/hedgewars/Data/Locale/hedgewars_nb.ts
+    ../share/hedgewars/Data/Locale/hedgewars_nl.ts
+    ../share/hedgewars/Data/Locale/hedgewars_pl.ts
+    ../share/hedgewars/Data/Locale/hedgewars_pt_BR.ts
+    ../share/hedgewars/Data/Locale/hedgewars_pt_PT.ts
+    ../share/hedgewars/Data/Locale/hedgewars_ro.ts
+    ../share/hedgewars/Data/Locale/hedgewars_ru.ts
+    ../share/hedgewars/Data/Locale/hedgewars_sk.ts
+    ../share/hedgewars/Data/Locale/hedgewars_sv.ts
+    ../share/hedgewars/Data/Locale/hedgewars_tr_TR.ts
+    ../share/hedgewars/Data/Locale/hedgewars_uk.ts
+    ../share/hedgewars/Data/Locale/hedgewars_zh_CN.ts
+    ../share/hedgewars/Data/Locale/hedgewars_zh_TW.ts
+    QM_FILES_OUTPUT_VARIABLE
+    frontend_qm_localization_files
+)
+
 target_compile_definitions(hedgewars PRIVATE
     HEDGEWARS_DATADIR="${HEDGEWARS_DATADIR}"
     HEDGEWARS_PROTO_VER="${HEDGEWARS_PROTO_VER}"
@@ -344,5 +398,10 @@ include(GNUInstallDirs)
 install(TARGETS hedgewars
     BUNDLE  DESTINATION .
     RUNTIME DESTINATION ${target_binary_install_dir}
+)
+
+install(FILES
+    ${frontend_qm_localization_files}
+    DESTINATION ${HEDGEWARS_DATADIR}Data/Locale
 )
 

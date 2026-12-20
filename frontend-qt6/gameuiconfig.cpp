@@ -24,7 +24,9 @@
 #include <QLineEdit>
 #include <QNetworkProxy>
 #include <QNetworkProxyFactory>
+#include <QRandomGenerator>
 #include <QStandardItemModel>
+#include <QUuid>
 #include <QVariant>
 #include <utility>
 
@@ -103,6 +105,18 @@ void GameUIConfig::reloadValues(void) {
 
   Form->ui.pageOptions->SLQuality->setValue(value("video/quality", 5).toUInt());
   Form->ui.pageOptions->SLZoom->setValue(value("video/zoom", 100).toUInt());
+  {
+    int dpiScaleVal = value("video/dpiScale", 0).toInt();
+    int dpiScaleIdx = Form->ui.pageOptions->CBDpiScale->findData(dpiScaleVal);
+    if (dpiScaleIdx < 0 && dpiScaleVal >= 50 && dpiScaleVal <= 400) {
+      Form->ui.pageOptions->CBDpiScale->addItem(
+          QStringLiteral("%1%").arg(dpiScaleVal), dpiScaleVal);
+      dpiScaleIdx = Form->ui.pageOptions->CBDpiScale->count() - 1;
+    }
+    Form->ui.pageOptions->CBDpiScale->setCurrentIndex(dpiScaleIdx >= 0
+                                                          ? dpiScaleIdx
+                                                          : 0);
+  }
   Form->ui.pageOptions->CBStereoMode->setCurrentIndex(
       value("video/stereo", 0).toUInt());
   Form->ui.pageOptions->CBFrontendEffects->setChecked(
@@ -121,6 +135,7 @@ void GameUIConfig::reloadValues(void) {
 
   QString netNick = value("net/nick", getRandomNick()).toString();
   Form->ui.pageOptions->editNetNick->setText(netNick);
+  netToken();
   bool savePwd = value("net/savepassword", true).toBool();
   Form->ui.pageOptions->CBSavePassword->setChecked(savePwd);
 
@@ -292,6 +307,7 @@ void GameUIConfig::SaveOptions() {
   setValue(QStringLiteral("video/quality"),
            Form->ui.pageOptions->SLQuality->value());
   setValue(QStringLiteral("video/zoom"), Form->ui.pageOptions->SLZoom->value());
+  setValue(QStringLiteral("video/dpiScale"), dpiScale());
   setValue(QStringLiteral("video/stereo"), stereoMode());
 
   setValue(QStringLiteral("frontend/effects"), isFrontendEffects());
@@ -508,6 +524,22 @@ bool GameUIConfig::isFrontendFullscreen() const {
 
 quint16 GameUIConfig::zoom() { return Form->ui.pageOptions->SLZoom->value(); }
 
+int GameUIConfig::dpiScale() const {
+  return Form->ui.pageOptions->CBDpiScale->currentData().toInt();
+}
+
+int GameUIConfig::effectiveDpiScale() const {
+  int configured = dpiScale();
+  if (configured > 0) return configured;
+  // On X11, SDL2 does not expose a backing scale factor (drawable == window),
+  // so forward Qt's desktop scale factor when HiDPI scaling is active.
+  if (qGuiApp && qGuiApp->platformName() == QLatin1String("xcb") && Form) {
+    qreal dpr = Form->devicePixelRatioF();
+    if (dpr > 1.05) return qRound(dpr * 100.0);
+  }
+  return 0;
+}
+
 bool GameUIConfig::isHolidaySillinessEnabled() const {
   return value("misc/holidaySilliness", true).toBool();
 }
@@ -577,8 +609,19 @@ QString GameUIConfig::getRandomNick() {
   if (cachedRandomNick.isNull())
     // "Guest" + number between 1 and 99999
     cachedRandomNick =
-        tr("Guest") + QStringLiteral("%1").arg(rand() % 99999 + 1);
+        tr("Guest") +
+        QStringLiteral("%1").arg(QRandomGenerator::global()->bounded(1, 100000));
   return cachedRandomNick;
+}
+
+QString GameUIConfig::netToken() {
+  QString token = value(QStringLiteral("net/token")).toString();
+  if (token.isEmpty()) {
+    token = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    setValue(QStringLiteral("net/token"), token);
+    sync();
+  }
+  return token;
 }
 
 QByteArray GameUIConfig::netPasswordHash() {

@@ -1043,13 +1043,14 @@ dependencies = [
 
 [[package]]
 name = "hedgewars-server"
-version = "0.9.0"
+version = "2.5.0"
 dependencies = [
  "base64",
  "bitflags 1.3.2",
  "bytes",
  "chrono",
  "env_logger",
+ "flate2",
  "getopts",
  "hedgewars-network-protocol",
  "log",
@@ -1057,6 +1058,7 @@ dependencies = [
  "nom",
  "proptest 1.11.0",
  "rand 0.8.7",
+ "regex",
  "serde",
  "serde_derive",
  "serde_yaml",

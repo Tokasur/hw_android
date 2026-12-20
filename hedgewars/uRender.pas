@@ -403,11 +403,11 @@ begin
     glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, frame);
     glGenRenderbuffersEXT(1, @depth);
     glBindRenderbufferEXT(GL_RENDERBUFFER_EXT, depth);
-    glRenderbufferStorageEXT(GL_RENDERBUFFER_EXT, GL_DEPTH_COMPONENT, cScreenWidth, cScreenHeight);
+    glRenderbufferStorageEXT(GL_RENDERBUFFER_EXT, GL_DEPTH_COMPONENT, cDrawableWidth, cDrawableHeight);
     glFramebufferRenderbufferEXT(GL_FRAMEBUFFER_EXT, GL_DEPTH_ATTACHMENT_EXT, GL_RENDERBUFFER_EXT, depth);
     glGenTextures(1, @tex);
     glBindTexture(GL_TEXTURE_2D, tex);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8,  cScreenWidth, cScreenHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, nil);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8,  cDrawableWidth, cDrawableHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, nil);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glFramebufferTexture2DEXT(GL_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, GL_TEXTURE_2D, tex, 0);
@@ -418,6 +418,9 @@ begin
     glDeleteTextures(1, @tex);
     glDeleteRenderbuffersEXT(1, @depth);
     glDeleteFramebuffersEXT(1, @frame);
+    frame:= 0;
+    depth:= 0;
+    tex:= 0;
 end;
 {$ENDIF}
 
@@ -552,6 +555,10 @@ begin
         // prepare left and right frame buffers and associated textures
         if glLoadExtension('GL_EXT_framebuffer_object') then
             begin
+            if framel <> 0 then
+                DeleteFramebuffer(framel, depthl, texl);
+            if framer <> 0 then
+                DeleteFramebuffer(framer, depthr, texr);
             CreateFramebuffer(framel, depthl, texl);
             CreateFramebuffer(framer, depthr, texr);
 
@@ -618,7 +625,7 @@ begin
 {$ENDIF}
 
 // set view port to whole window
-glViewport(0, 0, cScreenWidth, cScreenHeight);
+glViewport(0, 0, cDrawableWidth, cDrawableHeight);
 
 {$IFDEF GL2}
     uMatrix.initModule;
@@ -906,7 +913,7 @@ end;
 
 procedure DrawTextureFromRectDir(X, Y, W, H: LongInt; r: PSDL_Rect; SourceTexture: PTexture; Dir: LongInt);
 var _l, _r, _t, _b: real;
-    xw, yh: LongInt;
+    xw, yh: GLfloat;
 begin
 if (SourceTexture^.h = 0) or (SourceTexture^.w = 0) then
     exit;
@@ -938,7 +945,7 @@ _b:= (r^.y + r^.h) / SourceTexture^.h * SourceTexture^.ry;
 
 
 xw:= X + W;
-yh:= Y + H;
+yh:= Y + H * (SourceTexture^.vb[2].Y / SourceTexture^.h);
 
 VertexBuffer[0].X:= X;
 VertexBuffer[0].Y:= Y;
@@ -1505,7 +1512,7 @@ begin
 
     EnableTexture(False);
 
-    glLineWidth(Width);
+    glLineWidth(Width * cDpiScale);
 
     Tint(r, g, b, a);
     VertexBuffer[0].X:= X0;
@@ -1550,7 +1557,7 @@ if Fill then
     glDrawArrays(GL_TRIANGLE_FAN, 0, 4)
 else
     begin
-    glLineWidth(1);
+    glLineWidth(1.0 * cDpiScale);
     glDrawArrays(GL_LINE_LOOP, 0, 4);
     end;
 
@@ -1592,7 +1599,7 @@ begin
     EnableTexture(False);
     glEnable(GL_LINE_SMOOTH);
     //openglPushMatrix;
-    glLineWidth(Width);
+    glLineWidth(Width * cDpiScale);
     SetVertexPointer(@VertexBuffer[0], 60);
     glDrawArrays(GL_LINE_LOOP, 0, 60);
     //openglPopMatrix;

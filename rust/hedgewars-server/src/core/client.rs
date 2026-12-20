@@ -1,6 +1,5 @@
-use super::types::ClientId;
+use super::{flood::FloodControl, types::ClientId};
 use bitflags::*;
-use std::ops::Deref;
 
 bitflags! {
     pub struct ClientFlags: u16 {
@@ -22,26 +21,39 @@ bitflags! {
 pub struct HwClient {
     pub id: ClientId,
     pub room_id: Option<usize>,
+    pub room_joined_at: Option<std::time::Instant>,
     pub nick: String,
+    pub token: Option<String>,
+    pub host: String,
     pub protocol_number: u16,
     pub flags: ClientFlags,
     pub teams_in_game: u8,
     pub team_indices: Vec<u8>,
     pub clan: Option<u8>,
+    pub has_asked_list: bool,
+    pub pings_queue: u32,
+    pub is_kicked_from_server: bool,
+    pub flood_control: FloodControl,
 }
 
 impl HwClient {
     pub fn new(id: ClientId, protocol_number: u16, nick: String) -> HwClient {
-        //todo!("add quiet flag");
         HwClient {
             id,
             nick,
+            token: None,
+            host: String::new(),
             protocol_number,
             room_id: None,
+            room_joined_at: None,
             flags: ClientFlags::DEFAULT,
             teams_in_game: 0,
             team_indices: Vec::new(),
             clan: None,
+            has_asked_list: false,
+            pings_queue: 0,
+            is_kicked_from_server: false,
+            flood_control: FloodControl::new(),
         }
     }
 

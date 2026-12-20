@@ -122,7 +122,7 @@ begin
             // disable screenshot flash effect when about to make another screenshot
             if flagMakeCapture and (ScreenFade = sfFromWhite) then
                 ScreenFade:= sfNone;
-            if not cOnlyStats then
+            if (not cOnlyStats) and (not cWindowHidden) then
                 // never place between ProcessKbd and DoGameTick - bugs due to /put cmd and isCursorVisible
                 DrawWorld(Lag);
             DoGameTick(Lag);
@@ -144,14 +144,14 @@ begin
             end;
             end;
 
-    if not cOnlyStats then SwapBuffers;
+    if (not cOnlyStats) and (not cWindowHidden) then SwapBuffers;
 
 {$IFDEF USE_VIDEO_RECORDING}
     if flagPrerecording then
         SaveCameraPosition;
 {$ENDIF}
 
-    if flagMakeCapture then
+    if flagMakeCapture and (not cWindowHidden) then
         begin
         flagMakeCapture:= false;
         if flagDumpLand then
@@ -187,6 +187,8 @@ var event: TSDL_Event;
     isTerminated: boolean;
     previousGameState: TGameState;
     wheelEvent: boolean;
+    drawW, drawH: LongInt;
+    windowSizeChanged, drawableSizeChanged: boolean;
 begin
     previousGameState:= gsStart;
     isTerminated:= false;
@@ -226,6 +228,10 @@ begin
                                 cHasFocus:= false;
                                 onFocusStateChanged();
                                 end;
+                        SDL_WINDOWEVENT_SHOWN:
+                                cWindowHidden:= false;
+                        SDL_WINDOWEVENT_HIDDEN:
+                                cWindowHidden:= true;
 {$IFDEF MOBILE}
 (* Suspend game if minimized on mobile.
 Rendering stops here, but a network match must keep simulating: DoTimer's
@@ -255,7 +261,7 @@ player does not freeze everyone else's game. *)
                                 end;
                         SDL_WINDOWEVENT_MAXIMIZED:
                                 cWindowedMaximized:= true;
-                        SDL_WINDOWEVENT_RESIZED:
+                        SDL_WINDOWEVENT_RESIZED, SDL_WINDOWEVENT_SIZE_CHANGED:
                                 begin
                                 cNewScreenWidth:= max(2 * (event.window.data1 div 2), cMinScreenWidth);
                                 cNewScreenHeight:= max(2 * (event.window.data2 div 2), cMinScreenHeight);
@@ -323,28 +329,48 @@ player does not freeze everyone else's game. *)
         if (CursorMovementX <> 0) or (CursorMovementY <> 0) then
             handlePositionUpdate(CursorMovementX, CursorMovementY);
 
-        if (cScreenResizeDelay <> 0) and (cScreenResizeDelay < RealTicks) and
-           ((cNewScreenWidth <> cScreenWidth) or (cNewScreenHeight <> cScreenHeight)) then
+        if (cScreenResizeDelay <> 0) and (cScreenResizeDelay < RealTicks) then
         begin
             cScreenResizeDelay:= 0;
-            cWindowedWidth:= cNewScreenWidth;
-            cWindowedHeight:= cNewScreenHeight;
-            cScreenWidth:= cWindowedWidth;
-            cScreenHeight:= cWindowedHeight;
+            drawW:= 0; drawH:= 0;
+            if SDLwindow <> nil then
+                SDL_GL_GetDrawableSize(SDLwindow, @drawW, @drawH);
+            windowSizeChanged:= (not cFullScreen) and
+                                ((cNewScreenWidth <> cWindowedWidth) or (cNewScreenHeight <> cWindowedHeight));
+            drawableSizeChanged:= (drawW > 0) and (drawH > 0) and
+                                  ((drawW <> cDrawableWidth) or (drawH <> cDrawableHeight));
+            if windowSizeChanged or drawableSizeChanged then
+            begin
+                if windowSizeChanged then
+                    begin
+                    cWindowedWidth:= cNewScreenWidth;
+                    cWindowedHeight:= cNewScreenHeight;
+                    end;
 
-            ParseCommand('fullscr '+intToStr(LongInt(cFullScreen)), true);
-            if cWindowedMaximized then
-                WriteLnToConsole('window resize: ' + IntToStr(cScreenWidth) + ' x ' + IntToStr(cScreenHeight) + ' (maximized)')
-            else
-                WriteLnToConsole('window resize: ' + IntToStr(cScreenWidth) + ' x ' + IntToStr(cScreenHeight));
-            ScriptOnScreenResize();
-            InitCameraBorders();
-            InitTouchInterface();
-            InitZoom(zoomValue);
-            if cWindowedMaximized then
-                SendIPC('W' + IntToStr(cScreenWidth) + 'x' + IntToStr(cScreenHeight) + 'M')
-            else
-                SendIPC('W' + IntToStr(cScreenWidth) + 'x' + IntToStr(cScreenHeight));
+                ParseCommand('fullscr '+intToStr(LongInt(cFullScreen)), true);
+                if cWindowedMaximized then
+                    WriteLnToConsole('window resize: ' + IntToStr(cWindowWidth) + ' x ' + IntToStr(cWindowHeight) + ' (maximized)')
+                else
+                    WriteLnToConsole('window resize: ' + IntToStr(cWindowWidth) + ' x ' + IntToStr(cWindowHeight));
+                ScriptOnScreenResize();
+                InitCameraBorders();
+                InitTouchInterface();
+                InitZoom(zoomValue);
+                if windowSizeChanged then
+                    begin
+                    if cWindowedMaximized then
+                        SendIPC('W' + IntToStr(cWindowedWidth) + 'x' + IntToStr(cWindowedHeight) + 'M')
+                    else
+                        SendIPC('W' + IntToStr(cWindowedWidth) + 'x' + IntToStr(cWindowedHeight));
+                    end;
+            end;
+        end;
+
+        if cDpiScaleChanged then
+        begin
+            cDpiScaleChanged:= false;
+            ResetWorldTex();
+            ReloadDpiResources();
         end;
 
         CurrTime:= SDL_GetTicks();
@@ -413,6 +439,10 @@ begin
         AddFileLog(inttostr(i) + ': ' + ParamStr(i));
 
     WriteToConsole('Init SDL... ');
+{$IFDEF WINDOWS}
+    SDL_SetHint('SDL_WINDOWS_DPI_AWARENESS', 'permonitorv2');
+    SDL_SetHint('SDL_WINDOWS_DPI_SCALING', '1');
+{$ENDIF}
     if not cOnlyStats then SDLCheck(SDL_Init(SDL_INIT_VIDEO or SDL_INIT_NOPARACHUTE) >= 0, 'SDL_Init', true);
     WriteLnToConsole(msgOK);
     if not cOnlyStats then
@@ -459,6 +489,7 @@ begin
     WriteLnToConsole(msgGettingConfig);
 
     LoadFonts();
+    cDpiScaleChanged:= false;
     AddProgress();
     LoadDefaultClanColors(cPathz[ptConfig] + '/settings.ini');
 
@@ -630,9 +661,6 @@ end;
 procedure GenLandPreview;
 {$IFDEF MOBILE}
 var Preview: TPreview;
-{$ELSE}
-var Preview: TPreviewAlpha;
-{$ENDIF}
 begin
     initEverything(false);
 
@@ -643,11 +671,7 @@ begin
         if checkFails(InitStepsFlags = cifRandomize, 'Some parameters not set (flags = ' + inttostr(InitStepsFlags) + ')', true) then exit;
 
         ScriptOnPreviewInit;
-    {$IFDEF MOBILE}
         GenPreview(Preview);
-    {$ELSE}
-        GenPreviewAlpha(Preview);
-    {$ENDIF}
         WriteLnToConsole('Sending preview...');
         SendIPCRaw(@Preview, sizeof(Preview));
         SendIPCRaw(@MaxHedgehogs, sizeof(byte));
@@ -656,6 +680,34 @@ begin
 
     freeEverything(false);
 end;
+{$ELSE}
+var PreviewBuf: Pointer;
+    pw, ph, bufSize: LongInt;
+begin
+    initEverything(false);
+
+    InitIPC;
+    if allOK then
+    begin
+        IPCWaitPongEvent;
+        if checkFails(InitStepsFlags = cifRandomize, 'Some parameters not set (flags = ' + inttostr(InitStepsFlags) + ')', true) then exit;
+
+        ScriptOnPreviewInit;
+        pw:= 256 * cPreviewScale;
+        ph:= 128 * cPreviewScale;
+        bufSize:= pw * ph;
+        PreviewBuf:= GetMem(bufSize);
+        GenPreviewAlphaScaled(PreviewBuf, pw, ph);
+        WriteLnToConsole('Sending preview...');
+        SendIPCRaw(PreviewBuf, bufSize);
+        FreeMem(PreviewBuf, bufSize);
+        SendIPCRaw(@MaxHedgehogs, sizeof(byte));
+        WriteLnToConsole('Preview sent, disconnect');
+    end;
+
+    freeEverything(false);
+end;
+{$ENDIF}
 
 {$IFNDEF PAS2C}
 // Write backtrace to console and log when an unhandled exception occurred

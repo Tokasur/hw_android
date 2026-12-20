@@ -143,11 +143,8 @@ HWForm::HWForm(QWidget *parent, const QString &styleSheet)
   this->setStyleSheet(styleSheet);
 
   QIcon *hwIcon = new QIcon();
-  hwIcon->addFile(QStringLiteral(":/res/hh_small.png"));
-  // hwIcon->addFile(":/res/hh25x25.png");
-  //  crop-workaround for the fact that hh25x25.png is actually 25x35
-  QPixmap pm(QStringLiteral(":/res/hh25x25.png"));
-  hwIcon->addPixmap(pm.copy(0, (pm.height() - 25) / 2, 25, 25));
+  DataManager::addHiDpiIcon(*hwIcon, QStringLiteral(":/res/hh_small.png"));
+  DataManager::addHiDpiIcon(*hwIcon, QStringLiteral(":/res/hh24x24.png"));
   hwIcon->addFile(QStringLiteral(":/res/teamicon.png"));
   hwIcon->addFile(QStringLiteral(":/res/teamicon2.png"));
 
@@ -1335,8 +1332,14 @@ void HWForm::NetNickTaken(const QString &nick) {
   config->setValue(QStringLiteral("net/nick"), newNick);
   config->updNetNick();
 
+  ui.pageRoomsList->setUser(newNick);
+  ui.pageNetGame->setUser(newNick);
+}
+
+void HWForm::NetNickChanged(const QString &nick) {
   ui.pageRoomsList->setUser(nick);
   ui.pageNetGame->setUser(nick);
+  ui.pageOptions->editNetNick->setText(nick);
 }
 
 void HWForm::NetAuthFailed() {
@@ -1450,6 +1453,8 @@ void HWForm::_NetConnect(const QString &hostName, quint16 port, bool useTls,
   connect(hwnet.data(), &HWNewNet::NickNotRegistered, this,
           &HWForm::NetNickNotRegistered, Qt::QueuedConnection);
   connect(hwnet.data(), &HWNewNet::NickTaken, this, &HWForm::NetNickTaken,
+          Qt::QueuedConnection);
+  connect(hwnet.data(), &HWNewNet::NickChanged, this, &HWForm::NetNickChanged,
           Qt::QueuedConnection);
   connect(hwnet.data(), &HWNewNet::AuthFailed, this, &HWForm::NetAuthFailed,
           Qt::QueuedConnection);
@@ -1629,7 +1634,7 @@ void HWForm::_NetConnect(const QString &hostName, quint16 port, bool useTls,
   ui.pageRoomsList->setUser(nickname);
   ui.pageNetGame->setUser(nickname);
 
-  hwnet->Connect(hostName, port, useTls, nickname);
+  hwnet->Connect(hostName, port, useTls, nickname, config->netToken());
 }
 
 int HWForm::AskForNickAndPwd(void) {
@@ -2087,7 +2092,8 @@ void HWForm::NetGameMaster() {
     ui.pageNetGame->restrictJoins->disconnect(hwnet);
     ui.pageNetGame->restrictTeamAdds->disconnect(hwnet);
     ui.pageNetGame->restrictUnregistered->disconnect(hwnet);
-    ui.pageNetGame->disconnect(hwnet, SLOT(updateRoomName(const QString &)));
+    disconnect(ui.pageNetGame, &PageNetGame::askForUpdateRoomName, hwnet.data(),
+               &HWNewNet::updateRoomName);
 
     ui.pageNetGame->setRoomName(hwnet->getRoom());
 
@@ -2381,6 +2387,10 @@ QString HWForm::getDemoArguments() {
                  (config->zoom() == 100 ? QLatin1String("")
                                         : QStringLiteral(" --zoom ") +
                                               QString::number(config->zoom())) +
+                 (config->effectiveDpiScale() <= 0
+                      ? QLatin1String("")
+                      : QStringLiteral(" --dpi-scale ") +
+                            QString::number(config->effectiveDpiScale())) +
                  QStringLiteral(" --volume ") +
                  QString::number(config->volume()) +
                  (config->isMusicEnabled() ? "" : " --nomusic") +

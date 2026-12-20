@@ -1,63 +1,37 @@
-use super::{indexslab::IndexSlab, types::ClientId};
-use crate::core::client::HwClient;
-use crate::core::digest::Sha1Digest;
-use chrono::{offset, DateTime};
-use std::collections::{HashMap, HashSet};
-use std::{iter::Iterator, num::NonZeroU16};
+use super::{
+    bans::BanCollection, indexslab::IndexSlab, joins_monitor::JoinsMonitor, no_anon::NoAnonList,
+    types::ClientId,
+};
+use crate::utils::loc;
+use std::{net::IpAddr, num::NonZeroU16};
 
 pub struct HwAnteroomClient {
     pub nick: Option<String>,
+    pub token: Option<String>,
     pub protocol_number: Option<NonZeroU16>,
     pub server_salt: String,
-    pub is_checker: bool,
     pub is_local_admin: bool,
     pub is_registered: bool,
     pub is_admin: bool,
     pub is_contributor: bool,
+    pub is_checker: bool,
+    pub ip_addr: Option<IpAddr>,
+    pub web_password: String,
+    pub has_password_challenge: bool,
+    pub pings_queue: u32,
 }
 
-struct Ipv4AddrRange {
-    min: [u8; 4],
-    max: [u8; 4],
-}
-
-impl Ipv4AddrRange {
-    fn contains(&self, addr: [u8; 4]) -> bool {
-        (0..4).all(|i| self.min[i] <= addr[i] && addr[i] <= self.max[i])
-    }
-}
-
-struct BanCollection {
-    ban_ips: Vec<Ipv4AddrRange>,
-    ban_timeouts: Vec<DateTime<offset::Utc>>,
-    ban_reasons: Vec<String>,
-}
-
-impl BanCollection {
-    fn new() -> Self {
-        //todo!("add nick bans");
-        Self {
-            ban_ips: vec![],
-            ban_timeouts: vec![],
-            ban_reasons: vec![],
-        }
-    }
-
-    fn find(&self, addr: [u8; 4]) -> Option<String> {
-        let time = offset::Utc::now();
-        self.ban_ips
-            .iter()
-            .enumerate()
-            .find(|(i, r)| r.contains(addr) && time < self.ban_timeouts[*i])
-            .map(|(i, _)| self.ban_reasons[i].clone())
+impl HwAnteroomClient {
+    pub fn host_string(&self) -> String {
+        self.ip_addr.map_or_else(String::new, |ip| ip.to_string())
     }
 }
 
 pub struct HwAnteroom {
     clients: IndexSlab<HwAnteroomClient>,
-    bans: BanCollection,
-    taken_nicks: HashSet<String>,
-    reconnection_tokens: HashMap<String, String>,
+    pub bans: BanCollection,
+    pub joins_monitor: JoinsMonitor,
+    pub no_anon: NoAnonList,
 }
 
 impl HwAnteroom {
@@ -66,34 +40,62 @@ impl HwAnteroom {
         HwAnteroom {
             clients,
             bans: BanCollection::new(),
-            taken_nicks: Default::default(),
-            reconnection_tokens: Default::default(),
+            joins_monitor: JoinsMonitor::new(),
+            no_anon: NoAnonList::load(),
         }
     }
 
-    pub fn find_ip_ban(&self, addr: [u8; 4]) -> Option<String> {
-        self.bans.find(addr)
+    pub fn try_accept(&mut self, addr: Option<IpAddr>) -> Result<(), String> {
+        if let Some(ip) = addr {
+            if !self.joins_monitor.check_and_record(ip) {
+                return Err(loc("Reconnected too fast").to_string());
+            }
+            if let Some(reason) = self.bans.find_ip_ban(ip) {
+                return Err(reason);
+            }
+        }
+        Ok(())
     }
 
-    pub fn add_client(&mut self, client_id: ClientId, salt: String, is_local_admin: bool) {
+    pub fn add_client(&mut self, client_id: ClientId, salt: String, is_local: bool) {
+        self.add_client_with_ip(client_id, salt, is_local, None);
+    }
+
+    pub fn add_client_with_ip(
+        &mut self,
+        client_id: ClientId,
+        salt: String,
+        is_local: bool,
+        ip_addr: Option<IpAddr>,
+    ) {
         let client = HwAnteroomClient {
             nick: None,
+            token: None,
             protocol_number: None,
             server_salt: salt,
-            is_checker: false,
-            is_local_admin,
+            is_local_admin: is_local,
             is_registered: false,
             is_admin: false,
             is_contributor: false,
+            is_checker: false,
+            ip_addr,
+            web_password: String::new(),
+            has_password_challenge: false,
+            pings_queue: 0,
         };
+        debug_assert!(!self.clients.contains(client_id));
         self.clients.insert(client_id, client);
+    }
+
+    pub fn iter_client_ids(&self) -> impl Iterator<Item = ClientId> + '_ {
+        self.clients.iter().map(|(id, _)| id)
     }
 
     pub fn has_client(&self, id: ClientId) -> bool {
         self.clients.contains(id)
     }
 
-    pub fn get_client(&mut self, id: ClientId) -> &HwAnteroomClient {
+    pub fn get_client(&self, id: ClientId) -> &HwAnteroomClient {
         &self.clients[id]
     }
 
@@ -102,41 +104,18 @@ impl HwAnteroom {
     }
 
     pub fn remove_client(&mut self, client_id: ClientId) -> Option<HwAnteroomClient> {
-        let client = self.clients.remove(client_id);
-        if let Some(HwAnteroomClient {
-            nick: Some(nick), ..
-        }) = &client
-        {
-            self.taken_nicks.remove(nick);
-        }
-        client
+        self.clients.remove(client_id)
     }
 
-    pub fn nick_taken(&self, nick: &str) -> bool {
-        self.taken_nicks.contains(nick)
+    pub fn find_ban(&mut self, addr: IpAddr) -> Option<String> {
+        self.bans.find_ip_ban(addr)
     }
 
-    pub fn remember_nick(&mut self, nick: String) {
-        self.taken_nicks.insert(nick);
-    }
-
-    pub fn forget_nick(&mut self, nick: &str) {
-        self.taken_nicks.remove(nick);
-    }
-
-    #[inline]
-    pub fn get_nick_token(&self, nick: &str) -> Option<&str> {
-        self.reconnection_tokens.get(nick).map(|s| &s[..])
-    }
-
-    #[inline]
-    pub fn register_nick_token(&mut self, nick: &str) -> Option<&str> {
-        if self.reconnection_tokens.contains_key(nick) {
-            None
-        } else {
-            let token = format!("{:x}", Sha1Digest::random());
-            self.reconnection_tokens.insert(nick.to_string(), token);
-            Some(&self.reconnection_tokens[nick])
-        }
+    pub fn has_client_nick(&self, nick: &str) -> bool {
+        self.clients.iter().any(|(_, c)| {
+            c.nick
+                .as_ref()
+                .is_some_and(|n| n.eq_ignore_ascii_case(nick))
+        })
     }
 }

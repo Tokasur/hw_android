@@ -444,7 +444,10 @@ const BORDERSIZE = 2;
 var x, y, i, t, SlotsNumY, SlotsNumX, AMFrame: LongInt;
     STurns: LongInt;
     amSurface: PSDL_Surface;
-    AMRect: TSDL_Rect;
+    AMRect, scRect, lineRect: TSDL_Rect;
+    scW, scH, scBorder, scLine, scIconW, scIconH, scTurnsW, scTurnsH, scCornerW, scCornerH: LongInt;
+    scSlotX, scSlotY, scSlotW, scSlotH: LongInt;
+    borderColor: LongWord;
 {$IFDEF USE_AM_NUMCOLUMN}
     tmpsurf: PSDL_Surface;
     usesDefaultSlotKeys: boolean;
@@ -473,14 +476,30 @@ begin
 
     AmmoRect.w:= (BORDERSIZE*2) + (SlotsNumX * AMSlotSize) + (SlotsNumX-1);
     AmmoRect.h:= (BORDERSIZE*2) + (SlotsNumY * AMSlotSize) + (SlotsNumY-1);
-    amSurface := SDL_CreateRGBSurface(SDL_SWSURFACE, AmmoRect.w, AmmoRect.h, 32, RMask, GMask, BMask, AMask);
+    scW:= max(1, round(AmmoRect.w * cDpiScale));
+    scH:= max(1, round(AmmoRect.h * cDpiScale));
+    scBorder:= max(1, round(BORDERSIZE * cDpiScale));
+    scLine:= max(1, round(cDpiScale));
+    scIconW:= max(1, round(SpritesData[sprAMAmmos].Width * cDpiScale));
+    scIconH:= max(1, round(SpritesData[sprAMAmmos].Height * cDpiScale));
+    scTurnsW:= max(1, round(SpritesData[sprTurnsLeft].Width * cDpiScale));
+    scTurnsH:= max(1, round(SpritesData[sprTurnsLeft].Height * cDpiScale));
+    scCornerW:= max(1, round(SpritesData[sprAMCorners].Width * cDpiScale));
+    scCornerH:= max(1, round(SpritesData[sprAMCorners].Height * cDpiScale));
+
+    amSurface := SDL_CreateRGBSurface(SDL_SWSURFACE, scW, scH, 32, RMask, GMask, BMask, AMask);
 
     AMRect.x:= BORDERSIZE;
     AMRect.y:= BORDERSIZE;
     AMRect.w:= AmmoRect.w - (BORDERSIZE*2);
     AMRect.h:= AmmoRect.h - (BORDERSIZE*2);
 
-    SDL_FillRect(amSurface, @AMRect, SDL_MapRGB(amSurface^.format, 0,0,0));
+    scRect.x:= scBorder;
+    scRect.y:= scBorder;
+    scRect.w:= scW - (scBorder * 2);
+    scRect.h:= scH - (scBorder * 2);
+
+    SDL_FillRect(amSurface, @scRect, SDL_MapRGB(amSurface^.format, 0,0,0));
 
     x:= AMRect.x;
     y:= AMRect.y;
@@ -503,9 +522,13 @@ begin
             else
                 // 1, 2, 3, 4, ...
                 tmpsurf:= TTF_RenderUTF8_Blended(Fontz[fnt16].Handle, Str2PChar(IntToStr(i+1)), cWhiteColorChannels);
+            scSlotX:= round((x + AMSlotPadding) * cDpiScale);
+            scSlotY:= round((y + AMSlotPadding) * cDpiScale);
+            scSlotW:= round(AMSlotSize * cDpiScale);
+            scSlotH:= round(AMSlotSize * cDpiScale);
             copyToXY(tmpsurf, amSurface,
-                     x + AMSlotPadding + (AMSlotSize shr 1) - (tmpsurf^.w shr 1),
-                     y + AMSlotPadding + (AMSlotSize shr 1) - (tmpsurf^.h shr 1));
+                     scSlotX + (scSlotW shr 1) - (tmpsurf^.w shr 1),
+                     scSlotY + (scSlotH shr 1) - (tmpsurf^.h shr 1));
 
             SDL_FreeSurface(tmpsurf);
     {$IFDEF USE_LANDSCAPE_AMMOMENU}
@@ -524,17 +547,22 @@ begin
                     AMFrame:= LongInt(Ammo^[i,t].AmmoType) - 1;
                     if STurns >= 0 then //weapon not usable yet, draw grayed out with turns remaining
                         begin
-                        DrawSpriteFrame2Surf(sprAMAmmosBW, amSurface, x + AMSlotPadding,
-                                                                 y + AMSlotPadding, AMFrame);
+                        DrawSpriteFrame2SurfScaled(sprAMAmmosBW, amSurface,
+                            round((x + AMSlotPadding) * cDpiScale),
+                            round((y + AMSlotPadding) * cDpiScale),
+                            scIconW, scIconH, AMFrame);
                         if STurns < 100 then
-                            DrawSpriteFrame2Surf(sprTurnsLeft, amSurface,
-                                x + AMSlotSize-16,
-                                y + AMSlotSize + 1 - 16, STurns);
+                            DrawSpriteFrame2SurfScaled(sprTurnsLeft, amSurface,
+                                round((x + AMSlotSize - 16) * cDpiScale),
+                                round((y + AMSlotSize + 1 - 16) * cDpiScale),
+                                scTurnsW, scTurnsH, STurns);
                         end
                     else //draw colored version
                         begin
-                        DrawSpriteFrame2Surf(sprAMAmmos, amSurface, x + AMSlotPadding,
-                                                               y + AMSlotPadding, AMFrame);
+                        DrawSpriteFrame2SurfScaled(sprAMAmmos, amSurface,
+                            round((x + AMSlotPadding) * cDpiScale),
+                            round((y + AMSlotPadding) * cDpiScale),
+                            scIconW, scIconH, AMFrame);
                         end;
 {$IFDEF USE_LANDSCAPE_AMMOMENU}
         inc(y, AMSlotSize + 1); //the plus one is for the border
@@ -550,26 +578,56 @@ begin
 {$ENDIF}
     end;
 
-for i:= 1 to SlotsNumX -1 do
-DrawLine2Surf(amSurface, i * (AMSlotSize+1)+1, BORDERSIZE, i * (AMSlotSize+1)+1, AMRect.h + BORDERSIZE - AMSlotSize - 2,160,160,160);
-for i:= 1 to SlotsNumY -1 do
-DrawLine2Surf(amSurface, BORDERSIZE, i * (AMSlotSize+1)+1, AMRect.w + BORDERSIZE, i * (AMSlotSize+1)+1,160,160,160);
+borderColor:= SDL_MapRGB(amSurface^.format, 160, 160, 160);
+for i:= 1 to SlotsNumX - 1 do
+    begin
+    lineRect.x:= round((i * (AMSlotSize + 1) + 1) * cDpiScale);
+    lineRect.y:= scBorder;
+    lineRect.w:= scLine;
+    lineRect.h:= max(1, round((AMRect.h - AMSlotSize - 2) * cDpiScale));
+    SDL_FillRect(amSurface, @lineRect, borderColor);
+    end;
+for i:= 1 to SlotsNumY - 1 do
+    begin
+    lineRect.x:= scBorder;
+    lineRect.y:= round((i * (AMSlotSize + 1) + 1) * cDpiScale);
+    lineRect.w:= scW - scBorder * 2;
+    lineRect.h:= scLine;
+    SDL_FillRect(amSurface, @lineRect, borderColor);
+    end;
 
 //draw outer border
-DrawSpriteFrame2Surf(sprAMCorners, amSurface, 0                    , 0                    , 0);
-DrawSpriteFrame2Surf(sprAMCorners, amSurface, AMRect.w + BORDERSIZE, AMRect.y             , 1);
-DrawSpriteFrame2Surf(sprAMCorners, amSurface, AMRect.x             , AMRect.h + BORDERSIZE, 2);
-DrawSpriteFrame2Surf(sprAMCorners, amSurface, AMRect.w + BORDERSIZE, AMRect.h + BORDERSIZE, 3);
+DrawSpriteFrame2SurfScaled(sprAMCorners, amSurface, 0, 0, scCornerW, scCornerH, 0);
+DrawSpriteFrame2SurfScaled(sprAMCorners, amSurface, scW - scCornerW, scBorder, scCornerW, scCornerH, 1);
+DrawSpriteFrame2SurfScaled(sprAMCorners, amSurface, scBorder, scH - scCornerH, scCornerW, scCornerH, 2);
+DrawSpriteFrame2SurfScaled(sprAMCorners, amSurface, scW - scCornerW, scH - scCornerH, scCornerW, scCornerH, 3);
 
-for i:=0 to BORDERSIZE-1 do
-begin
-DrawLine2Surf(amSurface, BORDERSIZE, i, AMRect.w + BORDERSIZE, i,160,160,160);//top
-DrawLine2Surf(amSurface, BORDERSIZE, AMRect.h+BORDERSIZE+i, AMRect.w + BORDERSIZE, AMRect.h+BORDERSIZE+i,160,160,160);//bottom
-DrawLine2Surf(amSurface, i, BORDERSIZE, i, AMRect.h + BORDERSIZE,160,160,160);//left
-DrawLine2Surf(amSurface, AMRect.w+BORDERSIZE+i, BORDERSIZE, AMRect.w + BORDERSIZE+i, AMRect.h + BORDERSIZE, 160,160,160);//right
-end;
+// top
+lineRect.x:= scBorder;
+lineRect.y:= 0;
+lineRect.w:= scW - scBorder * 2;
+lineRect.h:= scBorder;
+SDL_FillRect(amSurface, @lineRect, borderColor);
+// bottom
+lineRect.x:= scBorder;
+lineRect.y:= scH - scBorder;
+lineRect.w:= scW - scBorder * 2;
+lineRect.h:= scBorder;
+SDL_FillRect(amSurface, @lineRect, borderColor);
+// left
+lineRect.x:= 0;
+lineRect.y:= scBorder;
+lineRect.w:= scBorder;
+lineRect.h:= scH - scBorder * 2;
+SDL_FillRect(amSurface, @lineRect, borderColor);
+// right
+lineRect.x:= scW - scBorder;
+lineRect.y:= scBorder;
+lineRect.w:= scBorder;
+lineRect.h:= scH - scBorder * 2;
+SDL_FillRect(amSurface, @lineRect, borderColor);
 
-GetAmmoMenuTexture:= Surface2Tex(amSurface, false);
+GetAmmoMenuTexture:= Surface2TexScaled(amSurface, true, cDpiScale);
 if amSurface <> nil then SDL_FreeSurface(amSurface);
 end;
 
@@ -989,10 +1047,11 @@ end;
 
 
 procedure RenderTeamsHealth;
-var t, i, h, v, smallScreenOffset, TeamHealthBarWidth : LongInt;
+var t, i, h, v, smallScreenOffset, TeamHealthBarWidth, sepX : LongInt;
     r: TSDL_Rect;
     highlight: boolean;
     hasVisibleHog: boolean;
+    sepAlpha: Byte;
     htex: PTexture;
 begin
 if VisibleTeamsCount * 20 > Longword(cScreenHeight) div 7 then  // take up less screen on small displays
@@ -1000,9 +1059,18 @@ if VisibleTeamsCount * 20 > Longword(cScreenHeight) div 7 then  // take up less 
     SetScale(1.5);
     smallScreenOffset:= cScreenHeight div 6;
     if VisibleTeamsCount * 100 > Longword(cScreenHeight) then
+        begin
+        sepAlpha:= $80;
         Tint($FF,$FF,$FF,$80);
+        end
+    else
+        sepAlpha:= $FF;
     end
-else smallScreenOffset:= 0;
+else
+    begin
+    smallScreenOffset:= 0;
+    sepAlpha:= $FF;
+    end;
 v:= 0; // for updating VisibleTeamsCount
 for t:= 0 to Pred(TeamsCount) do
     with TeamsArray[t]^ do
@@ -1040,27 +1108,40 @@ for t:= 0 to Pred(TeamsCount) do
         // draw team health bar
         r.x:= 0;
         r.y:= 0;
-        r.w:= 2 + TeamHealthBarWidth;
+        r.w:= max(2, 1 + TeamHealthBarWidth);
         r.h:= htex^.h;
         DrawTextureFromRect(14, cScreenHeight + DrawHealthY + smallScreenOffset, @r, htex);
 
         // draw health bar's right border
-        inc(r.x, cTeamHealthWidth + 2);
+        r.x:= cTeamHealthWidth + 2;
         r.w:= 3;
         DrawTextureFromRect(TeamHealthBarWidth + 15, cScreenHeight + DrawHealthY + smallScreenOffset, @r, htex);
 
         // draw hedgehog health separators in team health bar
         h:= 0;
         if not hasGone then
+            begin
+            r.y:= cScreenHeight + DrawHealthY + smallScreenOffset + 2;
+            r.w:= 1;
+            r.h:= htex^.h - 4;
             for i:= 0 to cMaxHHIndex do
                 begin
                 inc(h, Hedgehogs[i].HealthBarHealth);
                 if (h < TeamHealthBarHealth) and (Hedgehogs[i].HealthBarHealth > 0) then
+                    begin
+                    sepX:= 16 + h * TeamHealthBarWidth div TeamHealthBarHealth;
+                    r.x:= sepX;
                     if (IsTooDarkToRead(Clan^.Color)) then
-                        DrawTexture(15 + h * TeamHealthBarWidth div TeamHealthBarHealth, cScreenHeight + DrawHealthY + smallScreenOffset + 1, SpritesData[sprSlider].Texture)
+                        DrawRect(r, $FF, $FF, $FF, sepAlpha, true)
                     else
-                        DrawTexture(15 + h * TeamHealthBarWidth div TeamHealthBarHealth, cScreenHeight + DrawHealthY + smallScreenOffset + 1, SpritesData[sprSliderInverted].Texture);
+                        DrawRect(r, $00, $00, $10, sepAlpha, true);
+                    end;
                 end;
+            if highlight then
+                Tint(Clan^.Color shl 8 or $FF)
+            else if sepAlpha <> $FF then
+                Tint($FF, $FF, $FF, sepAlpha);
+            end;
 
         // draw Lua value, if set
         if (hasLuaTeamValue) then
@@ -1703,12 +1784,14 @@ DrawScreenWidget(@pauseButton);
 if UIDisplay <> uiNone then
     DrawCaptions;
 
-// Lag alert
-if isInLag then
-    DrawSprite(sprLag, 32 - (cScreenWidth shr 1), 32, (RealTicks shr 7) mod 12);
-
 // Chat
 DrawChat;
+
+// Lag alert
+if isInLag then
+    DrawSprite(sprLag, 32 - (cScreenWidth shr 1),
+        Max(32, Min(GetChatBottom + 8, cScreenHeight - SpritesData[sprLag].Height - 8)),
+        (RealTicks shr 7) mod 12);
 
 
 // Mission panel
@@ -1790,7 +1873,7 @@ if (RM = rmDefault) or (RM = rmRightEye) then
         tmpSurface:= TTF_RenderUTF8_Blended(Fontz[fnt16].Handle, Str2PChar(s), cWhiteColorChannels);
         tmpSurface:= doSurfaceConversion(tmpSurface);
         FreeAndNilTexture(timeTexture);
-        timeTexture:= Surface2Tex(tmpSurface, false);
+        timeTexture:= Surface2TexScaled(tmpSurface, false, cDpiScale);
         SDL_FreeSurface(tmpSurface)
         end;
 
@@ -1809,7 +1892,7 @@ if (RM = rmDefault) or (RM = rmRightEye) then
             tmpSurface:= TTF_RenderUTF8_Blended(Fontz[CheckCJKFont(trmsg[sidFPS],fnt16)].Handle, Str2PChar(s), cWhiteColorChannels);
             tmpSurface:= doSurfaceConversion(tmpSurface);
             FreeAndNilTexture(fpsTexture);
-            fpsTexture:= Surface2Tex(tmpSurface, false);
+            fpsTexture:= Surface2TexScaled(tmpSurface, false, cDpiScale);
             SDL_FreeSurface(tmpSurface)
             end;
         if fpsTexture <> nil then
@@ -1867,7 +1950,7 @@ if flagPrerecording then
         tmpSurface:= TTF_RenderUTF8_Blended(Fontz[fntBig].Handle, Str2PChar(s), cWhiteColorChannels);
         tmpSurface:= doSurfaceConversion(tmpSurface);
         FreeAndNilTexture(recTexture);
-        recTexture:= Surface2Tex(tmpSurface, false);
+        recTexture:= Surface2TexScaled(tmpSurface, false, cDpiScale);
         SDL_FreeSurface(tmpSurface)
         end;
     DrawTexture( -(cScreenWidth shr 1) + 50, 20, recTexture);
@@ -2122,7 +2205,7 @@ begin
     if checkFails(tmpsurf <> nil,'Name-texture creation for ammo type #' + intToStr(ord(ammoType)) + ' failed!',true) then exit;
     tmpsurf:= doSurfaceConversion(tmpsurf);
     FreeAndNilTexture(Ammoz[ammoType].NameTex);
-    Ammoz[ammoType].NameTex:= Surface2Tex(tmpsurf, false);
+    Ammoz[ammoType].NameTex:= Surface2TexScaled(tmpsurf, false, cDpiScale);
     SDL_FreeSurface(tmpsurf);
 
     trluaammoc[ammoStrId] := caption;

@@ -58,6 +58,7 @@ class GameUIConfig : public QSettings {
   quint8 timerInterval();
   QString netNick();
   QString getRandomNick();
+  QString netToken();
   QByteArray netPasswordHash();
   int netPasswordLength();
   void clearPasswordHash();
@@ -71,6 +72,8 @@ class GameUIConfig : public QSettings {
   bool isFrontendEffects() const;
   bool isFrontendFullscreen() const;
   quint16 zoom();
+  int dpiScale() const;
+  int effectiveDpiScale() const;
   bool isHolidaySillinessEnabled() const;
   int quickGameExperience() const;
   void setQuickGameExperience(int exp);

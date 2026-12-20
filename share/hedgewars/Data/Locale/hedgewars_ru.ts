@@ -26,7 +26,6 @@
     </message>
     <message>
         <source>GNU GPL v2</source>
-        <extracomment>Short for “GNU General Public License version 2”</extracomment>
         <translation></translation>
     </message>
     <message>
@@ -111,7 +110,7 @@
     </message>
     <message>
         <source>An extended credits list can be found in the CREDITS text file.</source>
-        <translation>Больше титров можно найти в файле CREDITS</translation>
+        <translation>Больше титров можно найти в файле CREDITS.</translation>
     </message>
     <message>
         <source>&lt;a href=&quot;https://visualstudio.microsoft.com&quot;&gt;VC++&lt;/a&gt;: %1</source>
@@ -177,11 +176,11 @@
     </message>
     <message>
         <source>Please specify an IP address.</source>
-        <translation>Укажите IP адрес</translation>
+        <translation>Укажите IP-адрес.</translation>
     </message>
     <message>
         <source>Please specify a nickname.</source>
-        <translation>Укажите псевдоним</translation>
+        <translation>Укажите псевдоним.</translation>
     </message>
 </context>
 <context>
@@ -215,7 +214,7 @@
     </message>
     <message>
         <source>If you found a bug, you can see if it&apos;s already been reported here: </source>
-        <translation>Если вы нашли ошибку, можете проверить, не было ли уже сообщения о ней здесь:</translation>
+        <translation>Если вы нашли ошибку, можете проверить, не было ли уже сообщения о ней здесь: </translation>
     </message>
     <message>
         <source>Your email address is optional, but necessary if you want us to get back at you.</source>
@@ -374,25 +373,21 @@ Please check your installation!</source>
     <message>
         <source>Usage</source>
         <comment>command-line</comment>
-        <extracomment>“Usage” as in “how the command-line syntax works”. Shown when running “hedgewars --help” in command-line</extracomment>
         <translation>Использование</translation>
     </message>
     <message>
         <source>OPTION</source>
         <comment>command-line</comment>
-        <extracomment>Name of a command-line argument, shown when running “hedgewars --help” in command-line. “OPTION” as in “command-line option”</extracomment>
         <translation>ОПЦИЯ</translation>
     </message>
     <message>
         <source>CONNECTSTRING</source>
         <comment>command-line</comment>
-        <extracomment>Name of a command-line argument, shown when running “hedgewars --help” in command-line</extracomment>
         <translation>СТРОКА ПОДКЛЮЧЕНИЯ</translation>
     </message>
     <message>
         <source>Options</source>
         <comment>command-line</comment>
-        <extracomment>“Options” as in “command-line options”</extracomment>
         <translation>Опции</translation>
     </message>
     <message>
@@ -509,12 +504,12 @@ Please check your installation!</source>
     <message>
         <source>Hedgewars Demo File</source>
         <comment>File Types</comment>
-        <translation>Файл записи игры hedgewars</translation>
+        <translation>Файл записи игры Hedgewars</translation>
     </message>
     <message>
         <source>Hedgewars Save File</source>
         <comment>File Types</comment>
-        <translation>Файл сохранения игры hedgewars</translation>
+        <translation>Файл сохранения игры Hedgewars</translation>
     </message>
     <message>
         <source>Demo name</source>
@@ -548,7 +543,7 @@ Please pick another nickname:</source>
     </message>
     <message>
         <source>Hedgewars - Nick registered</source>
-        <translation>Hedgewars - Имя пользователя зарегистрировано</translation>
+        <translation>Hedgewars - Псевдоним зарегистрирован</translation>
     </message>
     <message>
         <source>This nick is registered, and you haven&apos;t specified a password.
@@ -556,9 +551,9 @@ Please pick another nickname:</source>
 If this nick isn&apos;t yours, please register your own nick at www.hedgewars.org
 
 Password:</source>
-        <translation>Указанное имя пользователя зарегистрирована, и вы не указали пароль
+        <translation>Указанный псевдоним зарегистрирован, а вы не указали пароль.
 
-Если это имя пользователя не принадлежит вам, пожалуйста, зарегистрируйте другое имя на www.hedgewars.org
+Если этот псевдоним не принадлежит вам, пожалуйста, зарегистрируйте собственный на www.hedgewars.org
 
 Пароль:</translation>
     </message>
@@ -566,7 +561,7 @@ Password:</source>
         <source>Your nickname is not registered.
 To prevent someone else from using it,
 please register it at www.hedgewars.org</source>
-        <translation type="vanished">Ваше имя пользователя не зарегистрировано.
+        <translation type="vanished">Ваш псевдоним не зарегистрирован.
 Чтобы никто другой не воспользовался им,
 зарегистрируйте его на www.hedgewars.org</translation>
     </message>
@@ -574,11 +569,13 @@ please register it at www.hedgewars.org</source>
         <source>
 
 Your password wasn&apos;t saved either.</source>
-        <translation>Ваш пароль не был сохранён.</translation>
+        <translation>
+
+Ваш пароль также не был сохранён.</translation>
     </message>
     <message>
         <source>Hedgewars - Empty nickname</source>
-        <translation>Hedgewars - Пустое имя пользователя</translation>
+        <translation>Hedgewars - Пустой псевдоним</translation>
     </message>
     <message>
         <source>Hedgewars - Wrong password</source>
@@ -643,7 +640,10 @@ Please, enter the password:</source>
 To be able to rejoin games in progress and
 prevent someone else from using your nickname,
 please register it at www.hedgewars.org.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ваш псевдоним не зарегистрирован.
+Чтобы иметь возможность возвращаться в начатые игры
+и не дать другим игрокам использовать ваш псевдоним,
+зарегистрируйте его на www.hedgewars.org.</translation>
     </message>
 </context>
 <context>
@@ -666,9 +666,9 @@ If this keeps happening, please click the &apos;Feedback&apos; button in the mai
 
 Last engine message:
 %1</source>
-        <translation>Произошла фатальная ошибка! - Движку игры пришлось остановить работу.
+        <translation>Произошла фатальная ошибка! Движку игры пришлось остановить работу.
 
-Мы очень сожалеем о произошедем :(
+Мы очень сожалеем о произошедшем :(
 
 Если это продолжает происходить, нажмите кнопку &apos;Отзыв&apos; в главном меню!
 
@@ -878,6 +878,10 @@ Last engine message:
         <source>Edit</source>
         <translation>Редактировать</translation>
     </message>
+    <message>
+        <source>WFC</source>
+        <translation>Волновая (WFC)</translation>
+    </message>
 </context>
 <context>
     <name>HWNetServersModel</name>
@@ -954,7 +958,7 @@ Last engine message:
 
 Please check the host name and port settings and/or try again later.</source>
         <translation>Соединение было отклонено хостом или истекло время ожидания. Это могло произойти по одной из следующих причин:
-- В данный момент сервер Hegdewars не запущен на хосте
+- В данный момент сервер Hedgewars не запущен на хосте
 - Указанный неправильный номер порта
 - Произошла временная ошибка сети
 
@@ -1034,7 +1038,7 @@ Last engine message:
     </message>
     <message>
         <source>Choose a hat</source>
-        <translation>Выберите шапку</translation>
+        <translation>Выберите шляпу</translation>
     </message>
 </context>
 <context>
@@ -1052,7 +1056,7 @@ Last engine message:
     </message>
     <message>
         <source>Warning: The same key is assigned multiple times!</source>
-        <translation>Предупреждение: Одна и так же клавиша назначена несколько раз!</translation>
+        <translation>Предупреждение: Одна и та же клавиша назначена несколько раз!</translation>
     </message>
 </context>
 <context>
@@ -1086,12 +1090,12 @@ Last engine message:
     <message>
         <source>Video: %1x%2, %3 FPS, %4</source>
         <extracomment>Video metadata. %1 = video width, %2 = video height, %3 = frames per second = %4 = decoder name</extracomment>
-        <translation>Видео метаданные. %1 = ширина видео, %2 = высота видео, %3 = кадров в секунду = %4 = название кодека</translation>
+        <translation>Видео: %1×%2, %3 кадр/с, %4</translation>
     </message>
     <message>
         <source>Video: %1x%2, %3</source>
         <extracomment>Video metadata. %1 = video width, %2 = video height, %3 = decoder name</extracomment>
-        <translation>Видео метаданные. %1 = ширина видео, %2 = высота видео, %3 = название кодека</translation>
+        <translation>Видео: %1×%2, %3</translation>
     </message>
     <message>
         <source>Player: %1</source>
@@ -1227,7 +1231,7 @@ Last engine message:
     <name>PageDataDownload</name>
     <message>
         <source>Loading, please wait.</source>
-        <translation>Идёт загрузка пожалуйста, подождите.</translation>
+        <translation>Идёт загрузка, пожалуйста, подождите.</translation>
     </message>
     <message>
         <source>Open packages directory</source>
@@ -1357,7 +1361,7 @@ Last engine message:
     </message>
     <message>
         <source>Random Hats</source>
-        <translation>Случайные шапки</translation>
+        <translation>Случайные шляпы</translation>
     </message>
     <message>
         <source>Random Names</source>
@@ -1369,7 +1373,7 @@ Last engine message:
     </message>
     <message>
         <source>Randomize the grave</source>
-        <translation>Случайное надгробье</translation>
+        <translation>Случайное надгробие</translation>
     </message>
     <message>
         <source>Randomize the flag</source>
@@ -1483,7 +1487,7 @@ Last engine message:
     </message>
     <message>
         <source>With everyone having the same clan color, there was no reason to fight. And so the hedgehogs happily lived in peace ever after.</source>
-        <translation>Когда все имеют один и тот же цвет союза, нет причины воевать. И так ёжики жили долго и и счастливо в мире и согласии.</translation>
+        <translation>Когда все имеют один и тот же цвет союза, нет причины воевать. И так ёжики жили долго и счастливо в мире и согласии.</translation>
     </message>
     <message numerus="yes">
         <source>(%1 point(s))</source>
@@ -1513,11 +1517,11 @@ Last engine message:
     </message>
     <message>
         <source>Save demo</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохранить демку</translation>
     </message>
     <message>
         <source>Save demo (unavailable because the /lua command was used)</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохранить демку (недоступно, так как использовалась команда /lua)</translation>
     </message>
 </context>
 <context>
@@ -1624,7 +1628,7 @@ Last engine message:
     </message>
     <message>
         <source>Specify the address and port number of a known server and connect to it directly</source>
-        <translation>Укажите адрес и номер порта известного сервера чтобы подключиться к нему напрямую</translation>
+        <translation>Укажите адрес и номер порта известного сервера, чтобы подключиться к нему напрямую</translation>
     </message>
     <message>
         <source>Start private server</source>
@@ -2117,15 +2121,15 @@ Last engine message:
     </message>
     <message>
         <source>How many rounds have to be played before Sudden Death begins</source>
-        <translation>Как много раундов будет до начала Внезапной Смерти</translation>
+        <translation>Сколько раундов будет сыграно до начала внезапной смерти</translation>
     </message>
     <message>
         <source>How much the water rises per turn while in Sudden Death. Set to 0 along with Sudden Death Health Decrease to disable Sudden Death.</source>
-        <translation>Как сильно будет подниматься вода во время Внезапной Смерти. Установите 0 для воды и для здоровья, чтобы отключить Внезапную Смерть.</translation>
+        <translation>Как сильно будет подниматься вода за ход во время внезапной смерти. Установите 0 для воды и для здоровья, чтобы отключить внезапную смерть.</translation>
     </message>
     <message>
         <source>How much health hedgehogs lose per turn while in Sudden Death, down to 1 health. Set to 0 along with Sudden Death Water Rise to disable Sudden Death.</source>
-        <translation>Сколько здоровья будут терять ёжики каждый ход во время Внезапной смерти вплоть до 1. Установите 0 для здоровья и воды, чтобы отключить Внезапную Смерть.</translation>
+        <translation>Сколько здоровья будут терять ёжики каждый ход во время внезапной смерти вплоть до 1. Установите 0 для здоровья и воды, чтобы отключить внезапную смерть.</translation>
     </message>
     <message>
         <source>Maximum rope length in percent</source>
@@ -2193,7 +2197,7 @@ Last engine message:
     </message>
     <message>
         <source>Average number of sentry bots to be placed on a medium-sized island map. This number will be scaled for other maps.</source>
-        <translation type="unfinished"></translation>
+        <translation>Среднее количество сторожевых ботов, расставляемых на островной карте среднего размера. Это число будет масштабировано для других карт.</translation>
     </message>
 </context>
 <context>
@@ -2341,20 +2345,22 @@ Last engine message:
     <message>
         <source>Date: %1
 </source>
-        <translation type="obsolete">Дата: %1</translation>
+        <translation>Дата: %1
+</translation>
     </message>
     <message>
         <source>Size: %1
 </source>
-        <translation type="obsolete">Размер: %1</translation>
+        <translation>Размер: %1
+</translation>
     </message>
     <message>
         <source>Date: %1</source>
-        <translation>Дата: %1</translation>
+        <translation type="vanished">Дата: %1</translation>
     </message>
     <message>
         <source>Size: %1</source>
-        <translation>Размер: %1</translation>
+        <translation type="vanished">Размер: %1</translation>
     </message>
     <message>
         <source>%1%</source>
@@ -2407,7 +2413,7 @@ Last engine message:
     </message>
     <message>
         <source>Remove friend</source>
-        <translation>Убирать из списка друзей</translation>
+        <translation>Удалить из друзей</translation>
     </message>
     <message>
         <source>Update</source>
@@ -2436,6 +2442,10 @@ Last engine message:
     <message>
         <source>Delegate room control</source>
         <translation>Передать управление комнатой</translation>
+    </message>
+    <message>
+        <source>Show incompatible</source>
+        <translation>несовместимые комнаты</translation>
     </message>
 </context>
 <context>
@@ -2547,7 +2557,7 @@ Last engine message:
     <message>
         <source>Dampen when losing focus</source>
         <extracomment>Checkbox text. If checked, the in-game audio volume is reduced (=dampened) when the game window loses its focus</extracomment>
-        <translation>Приглушить при потере фокуса</translation>
+        <translation>Приглушать при потере фокуса</translation>
     </message>
     <message>
         <source>Reduce the game audio volume if the game window has lost its focus</source>
@@ -2772,7 +2782,7 @@ Last engine message:
     </message>
     <message>
         <source>Sudden Death Timeout</source>
-        <translation>Время до скорой смерти</translation>
+        <translation>Время до внезапной смерти</translation>
     </message>
     <message>
         <source>Scheme Name:</source>
@@ -2863,7 +2873,7 @@ Last engine message:
 Exiting now will abort them.
 Do you really want to quit?</source>
         <translation>Сейчас происходит обработка видео.
-Выход отменить обработку.
+Выход отменит обработку.
 Всё равно выйти?</translation>
     </message>
     <message>
@@ -2880,11 +2890,11 @@ Do you really want to quit?</source>
     </message>
     <message>
         <source>Audio codec</source>
-        <translation>Видеокодек</translation>
+        <translation>Аудиокодек</translation>
     </message>
     <message>
         <source>Video codec</source>
-        <translation>Аудиокодек</translation>
+        <translation>Видеокодек</translation>
     </message>
     <message>
         <source>Framerate</source>
@@ -2892,7 +2902,7 @@ Do you really want to quit?</source>
     </message>
     <message>
         <source>This development build is &apos;work in progress&apos; and may not be compatible with other versions of the game, while some features might be broken or incomplete!</source>
-        <translation>Эта версия находится в разработке, поэтому может быть не совместима с другими версиями игры и некоторые возможности могут быть не работать!</translation>
+        <translation>Эта версия находится в разработке, поэтому может быть несовместима с другими версиями игры, а некоторые возможности могут быть сломаны или неполны!</translation>
     </message>
     <message>
         <source>Fullscreen</source>
@@ -2978,11 +2988,11 @@ Do you really want to quit?</source>
     </message>
     <message>
         <source>Chat size (%)</source>
-        <translation type="unfinished"></translation>
+        <translation>Размер чата (%)</translation>
     </message>
     <message>
         <source>Sentry Bots</source>
-        <translation type="unfinished"></translation>
+        <translation>Сторожевые боты</translation>
     </message>
 </context>
 <context>
@@ -3109,7 +3119,7 @@ Do you still want to join the room?</source>
     </message>
     <message>
         <source>Videos - Are you sure?</source>
-        <translation>Видео - вы уверены?</translation>
+        <translation>Видео - Вы уверены?</translation>
     </message>
     <message>
         <source>Do you really want to delete the video &apos;%1&apos;?</source>
@@ -3119,7 +3129,7 @@ Do you still want to join the room?</source>
         <source>Do you really want to remove %1 file(s)?</source>
         <translation>
             <numerusform>Вы действительно хотите удалить %1 файл?</numerusform>
-            <numerusform>Вы действительно хотите удалить %1 файлa?</numerusform>
+            <numerusform>Вы действительно хотите удалить %1 файла?</numerusform>
             <numerusform>Вы действительно хотите удалить %1 файлов?</numerusform>
         </translation>
     </message>
@@ -3153,7 +3163,7 @@ Do you still want to join the room?</source>
     </message>
     <message>
         <source>Hedgewars - Nick not registered</source>
-        <translation>Hedgewars - Ник не зарегистрирован</translation>
+        <translation>Hedgewars - Псевдоним не зарегистрирован</translation>
     </message>
     <message>
         <source>System Information Preview</source>
@@ -3169,7 +3179,7 @@ Do you still want to join the room?</source>
     </message>
     <message>
         <source>Please fill out all fields. Email is optional.</source>
-        <translation>Пожалуйста заполните все поля. Емейл необязательно.</translation>
+        <translation>Пожалуйста, заполните все поля. Адрес e-mail необязателен.</translation>
     </message>
     <message>
         <source>Hedgewars - Warning</source>
@@ -3199,11 +3209,11 @@ Not all players are ready.</source>
     </message>
     <message>
         <source>Please select a file from the list.</source>
-        <translation>Пожалуйста выберите файл из списка.</translation>
+        <translation>Пожалуйста, выберите файл из списка.</translation>
     </message>
     <message>
         <source>Cannot rename file to %1.</source>
-        <translation>Нельзя переименовать файл %1.</translation>
+        <translation>Невозможно переименовать файл в %1.</translation>
     </message>
     <message>
         <source>Cannot delete file %1.</source>
@@ -3239,7 +3249,7 @@ You seem to be new around here. Would you like to play some training missions fi
     </message>
     <message>
         <source>A weapon scheme with the name &apos;%1&apos; already exists. Changes made to the weapon scheme have been discarded.</source>
-        <translation>Схема с названием &apos;%1&apos; уже существует. Изменения схемы оружия будут сброшены.</translation>
+        <translation>Набор оружия с названием &apos;%1&apos; уже существует. Изменения набора оружия были отменены.</translation>
     </message>
     <message>
         <source>Server redirection</source>
@@ -3359,7 +3369,7 @@ Would you like to reconnect securely?</source>
     </message>
     <message>
         <source>Click to copy your unique server URL to your clipboard. Send this link to your friends and they will be able to join you.</source>
-        <translation>Нажмите чтобы скопировать ссылку на сервер в буфер обмена. Отправьте эту ссылку вашим друзьям и они смогут присоединиться к вам.</translation>
+        <translation>Нажмите, чтобы скопировать ссылку на сервер в буфер обмена. Отправьте эту ссылку вашим друзьям, и они смогут присоединиться к вам.</translation>
     </message>
     <message>
         <source>Start private server</source>
@@ -3456,6 +3466,10 @@ Would you like to reconnect securely?</source>
         <source>Forts</source>
         <translation>Форты</translation>
     </message>
+    <message>
+        <source>Version</source>
+        <translation>Версия</translation>
+    </message>
 </context>
 <context>
     <name>SeedPrompt</name>
@@ -3537,7 +3551,7 @@ Would you like to reconnect securely?</source>
     <message>
         <source>Unable to run engine at %1
 Error code: %2</source>
-        <translation>Ошибка запуска сервера %1
+        <translation>Ошибка запуска движка %1
 Код ошибки: %2</translation>
     </message>
     <message>
@@ -3547,10 +3561,10 @@ Error code: %2</source>
 We are very sorry for the inconvenience :(
 
 If this keeps happening, please click the &apos;%2&apos; button in the main menu!</source>
-        <translation>Движок игры неожиданно упал! .
+        <translation>Движок игры неожиданно упал!
 (код выхода %1)
 
-Мы очень сожалеем о произошедем :(
+Мы очень сожалеем о произошедшем :(
 
 Если это продолжает происходить, нажмите кнопку &apos;%2&apos; в главном меню!</translation>
     </message>
@@ -3805,7 +3819,7 @@ If this keeps happening, please click the &apos;%2&apos; button in the main menu
     </message>
     <message>
         <source>save map as image</source>
-        <translation>сохранить карту, как изображение</translation>
+        <translation>сохранить карту как изображение</translation>
     </message>
     <message>
         <source>show object information</source>
@@ -3895,7 +3909,7 @@ If this keeps happening, please click the &apos;%2&apos; button in the main menu
     </message>
     <message>
         <source>precise + switch + toggle team bars</source>
-        <translation type="unfinished"></translation>
+        <translation>точность + переключить + вкл информацию о командах</translation>
     </message>
 </context>
 <context>
@@ -3962,7 +3976,7 @@ If this keeps happening, please click the &apos;%2&apos; button in the main menu
     </message>
     <message>
         <source>Toggle automatic camera / refocus on active hedgehog:</source>
-        <translation>Включить автоматическую камеру / перенести фокус на активного ёжика</translation>
+        <translation>Включить автоматическую камеру / перенести фокус на активного ёжика:</translation>
     </message>
     <message>
         <source>Demo replay:</source>
@@ -4169,11 +4183,11 @@ If this keeps happening, please click the &apos;%2&apos; button in the main menu
     </message>
     <message>
         <source>Mouse: X1 button </source>
-        <translation>Мышь: клавиша X1</translation>
+        <translation>Мышь: кнопка X1</translation>
     </message>
     <message>
         <source>Mouse: X2 button</source>
-        <translation>Мышь: клавиша X2</translation>
+        <translation>Мышь: кнопка X2</translation>
     </message>
     <message>
         <source>Keypad 0</source>
@@ -4307,834 +4321,830 @@ If this keeps happening, please click the &apos;%2&apos; button in the main menu
     <name>credits</name>
     <message>
         <source>Programming</source>
-        <translation>Программирование</translation>
+        <translation type="vanished">Программирование</translation>
     </message>
     <message>
         <source>Game engine</source>
-        <translation>Игровой движок</translation>
+        <translation type="vanished">Игровой движок</translation>
     </message>
     <message>
         <source>Creator</source>
-        <translation>Создатель</translation>
+        <translation type="vanished">Создатель</translation>
     </message>
     <message>
         <source>Many engine improvements</source>
-        <translation>Множество улучшений движка</translation>
+        <translation type="vanished">Множество улучшений движка</translation>
     </message>
     <message>
         <source>Gamepad and Lua integration</source>
-        <translation>Интеграция геймпада и Lua</translation>
+        <translation type="vanished">Интеграция геймпада и Lua</translation>
     </message>
     <message>
         <source>Campaign support</source>
-        <translation>Поддержка кампаний</translation>
+        <translation type="vanished">Поддержка кампаний</translation>
     </message>
     <message>
         <source>Theme customization improvements</source>
-        <translation>Улучшения изменения тем</translation>
+        <translation type="vanished">Улучшения изменения тем</translation>
     </message>
     <message>
         <source>Some Pas2C and GLES2 work</source>
-        <translation>Некоторая работа над Pas2C и GLES2</translation>
+        <translation type="vanished">Некоторая работа над Pas2C и GLES2</translation>
     </message>
     <message>
         <source>Video recording</source>
-        <translation>Видеозапись</translation>
+        <translation type="vanished">Видеозапись</translation>
     </message>
     <message>
         <source>Other improvements</source>
-        <translation>Другие улучшения</translation>
+        <translation type="vanished">Другие улучшения</translation>
     </message>
     <message>
         <source>Map generation</source>
-        <translation>Генерация карт</translation>
+        <translation type="vanished">Генерация карт</translation>
     </message>
     <message>
         <source>Core map generators</source>
-        <translation>Основные генераторы карт</translation>
+        <translation type="vanished">Основные генераторы карт</translation>
     </message>
     <message>
         <source>Perlin maps and other improvements</source>
-        <translation>Перлиновские карты и другие улучшения</translation>
+        <translation type="vanished">Перлиновские карты и другие улучшения</translation>
     </message>
     <message>
         <source>Maze maps</source>
-        <translation>Карты лабиринты</translation>
+        <translation type="vanished">Карты лабиринты</translation>
     </message>
     <message>
         <source>Weapons</source>
-        <translation>Оружие</translation>
+        <translation type="vanished">Оружие</translation>
     </message>
     <message>
         <source>Most core weapons</source>
-        <translation>Большинство основного оружия</translation>
+        <translation type="vanished">Большинство основного оружия</translation>
     </message>
     <message>
         <source>Air mine, rubber, others</source>
-        <translation>Воздушная мина, батут и другое</translation>
+        <translation type="vanished">Воздушная мина, батут и другое</translation>
     </message>
     <message>
         <source>Drill rocket, ballgun, RC plane</source>
-        <translation>Сверлящая ракета, шаромёт, радиоуправляемый самолётик</translation>
+        <translation type="vanished">Сверлящая ракета, шаромёт, радиоуправляемый самолётик</translation>
     </message>
     <message>
         <source>Freezer</source>
-        <translation>Замораживатель</translation>
+        <translation type="vanished">Замораживатель</translation>
     </message>
     <message>
         <source>Mine number and time game settings</source>
-        <translation>Число мин и настройки игрового времени</translation>
+        <translation type="vanished">Число мин и настройки игрового времени</translation>
     </message>
     <message>
         <source>Frontend / main menu</source>
-        <translation>Главное меню</translation>
+        <translation type="vanished">Главное меню</translation>
     </message>
     <message>
         <source>Many frontend improvements</source>
-        <translation>Множество улучшений главного меню</translation>
+        <translation type="vanished">Множество улучшений главного меню</translation>
     </message>
     <message>
         <source>Keybinds, feedback, maps and hats interfaces</source>
-        <translation>Привязки клавиш, отзыв, интерфейс карт и шапок</translation>
+        <translation type="vanished">Привязки клавиш, отзыв, интерфейс карт и шапок</translation>
     </message>
     <message>
         <source>Login dialogs, other improvements</source>
-        <translation>Диалоги логина и другие улучшения</translation>
+        <translation type="vanished">Диалоги логина и другие улучшения</translation>
     </message>
     <message>
         <source>Missions and styles</source>
-        <translation>Миссии и стили</translation>
+        <translation type="vanished">Миссии и стили</translation>
     </message>
     <message>
         <source>A Classic Fairytale</source>
-        <translation>Классическая сказка</translation>
+        <translation type="vanished">Классическая сказка</translation>
     </message>
     <message>
         <source>A Space Adventure</source>
-        <translation>Космическое приключение</translation>
+        <translation type="vanished">Космическое приключение</translation>
     </message>
     <message>
         <source>Created Capture the Flag, Construction Mode, Control, HedgeEditor, Highlander, Racer, TechRacer, The Specialists, WxW</source>
-        <translation>Capture the Flag, Construction Mode, Control, HedgeEditor, Highlander, Racer, TechRacer, The Specialists, WxW</translation>
+        <translation type="vanished">Capture the Flag, Construction Mode, Control, HedgeEditor, Highlander, Racer, TechRacer, The Specialists, WxW</translation>
     </message>
     <message>
         <source>Training, time-trial and target practice challenges, Bazooka Battlefield, Tentacle Terror, Big Armory, bugfixes and maintenance</source>
-        <translation>Тренировки, испытания практики на время и точность, Bazooka Battlefield, Tentacle Terror, Big Armory, исправления ошибок и поддержка</translation>
+        <translation type="vanished">Тренировки, испытания практики на время и точность, Bazooka Battlefield, Tentacle Terror, Big Armory, исправления ошибок и поддержка</translation>
     </message>
     <message>
         <source>Some styles and missions</source>
-        <translation>Некоторые стили и миссии</translation>
+        <translation type="vanished">Некоторые стили и миссии</translation>
     </message>
     <message>
         <source>Battalion</source>
-        <translation>Battalion</translation>
+        <translation type="vanished">Battalion</translation>
     </message>
     <message>
         <source>Continental supplies</source>
-        <translation>Continental supplies</translation>
+        <translation type="vanished">Continental supplies</translation>
     </message>
     <message>
         <source>Teamwork 2</source>
-        <translation>Teamwork 2</translation>
+        <translation type="vanished">Teamwork 2</translation>
     </message>
     <message>
         <source>Climb Home</source>
-        <translation>Climb Home</translation>
+        <translation type="vanished">Climb Home</translation>
     </message>
     <message>
         <source>Portal Mind Challenge</source>
-        <translation>Portal Mind Challenge</translation>
+        <translation type="vanished">Portal Mind Challenge</translation>
     </message>
     <message>
         <source>Game server</source>
-        <translation>Игровой сервер</translation>
+        <translation type="vanished">Игровой сервер</translation>
     </message>
     <message>
         <source>Ports</source>
-        <translation>Портирование</translation>
+        <translation type="vanished">Портирование</translation>
     </message>
     <message>
         <source>macOS/iPhone port, OpenGL-ES conversion</source>
-        <translation>Порт на macOS/iPhone, OpenGL-ES преобразование</translation>
+        <translation type="vanished">Порт на macOS/iPhone, OpenGL-ES преобразование</translation>
     </message>
     <message>
         <source>Android port</source>
-        <translation>Порт на Android</translation>
+        <translation type="vanished">Порт на Android</translation>
     </message>
     <message>
         <source>Android netplay, portability abstraction</source>
-        <translation>Сетвая игра на Android, абстракция портирования</translation>
+        <translation type="vanished">Сетвая игра на Android, абстракция портирования</translation>
     </message>
     <message>
         <source>WebGL port</source>
-        <translation>Порт на WebGL</translation>
+        <translation type="vanished">Порт на WebGL</translation>
     </message>
     <message>
         <source>iPhone/iPad ports</source>
-        <translation>Порты на iPhone/iPad</translation>
+        <translation type="vanished">Порты на iPhone/iPad</translation>
     </message>
     <message>
         <source>Graphics</source>
-        <translation>Графика</translation>
+        <translation type="vanished">Графика</translation>
     </message>
     <message>
         <source>General</source>
-        <translation>Основное</translation>
+        <translation type="vanished">Основное</translation>
     </message>
     <message>
         <source>Themes</source>
-        <translation>Темы</translation>
+        <translation type="vanished">Темы</translation>
     </message>
     <message>
         <source>Nature, Snow, City, Castle, Halloween, Island</source>
-        <translation>Nature, Snow, City, Castle, Halloween, Island</translation>
+        <translation type="vanished">Nature, Snow, City, Castle, Halloween, Island</translation>
     </message>
     <message>
         <source>Bamboo, EarthRise, BambooPlinko</source>
-        <translation>Bamboo, EarthRise, BambooPlinko</translation>
+        <translation type="vanished">Bamboo, EarthRise, BambooPlinko</translation>
     </message>
     <message>
         <source>Golf, Hoggywood, Stage</source>
-        <translation>Golf, Hoggywood, Stage</translation>
+        <translation type="vanished">Golf, Hoggywood, Stage</translation>
     </message>
     <message>
         <source>Hoggywood</source>
-        <translation>Hoggywood</translation>
+        <translation type="vanished">Hoggywood</translation>
     </message>
     <message>
         <source>Cave, Olympics</source>
-        <translation>Cave, Olympics</translation>
+        <translation type="vanished">Cave, Olympics</translation>
     </message>
     <message>
         <source>Fruit, Cake</source>
-        <translation>Fruit, Cake</translation>
+        <translation type="vanished">Fruit, Cake</translation>
     </message>
     <message>
         <source>Art</source>
-        <translation>Art</translation>
+        <translation type="vanished">Art</translation>
     </message>
     <message>
         <source>Beach</source>
-        <translation>Beach</translation>
+        <translation type="vanished">Beach</translation>
     </message>
     <message>
         <source>Brick</source>
-        <translation>Brick</translation>
+        <translation type="vanished">Brick</translation>
     </message>
     <message>
         <source>Hell</source>
-        <translation>Hell</translation>
+        <translation type="vanished">Hell</translation>
     </message>
     <message>
         <source>Jungle</source>
-        <translation>Jungle</translation>
+        <translation type="vanished">Jungle</translation>
     </message>
     <message>
         <source>Sheep</source>
-        <translation>Sheep</translation>
+        <translation type="vanished">Sheep</translation>
     </message>
     <message>
         <source>Maps</source>
-        <translation>Карты</translation>
+        <translation type="vanished">Карты</translation>
     </message>
     <message>
         <source>Basketball, BasketballField, Bath, Bubbleflow, Hammock, Hedgelove, Hedgewars, Hydrant, Mushrooms, Plane, Ropes, Tree</source>
-        <translation>Basketball, BasketballField, Bath, Bubbleflow, Hammock, Hedgelove, Hedgewars, Hydrant, Mushrooms, Plane, Ropes, Tree</translation>
+        <translation type="vanished">Basketball, BasketballField, Bath, Bubbleflow, Hammock, Hedgelove, Hedgewars, Hydrant, Mushrooms, Plane, Ropes, Tree</translation>
     </message>
     <message>
         <source>SB_Bones, SB_Crystal, SB_Grassy, SB_Grove, SB_Haunty, SB_Oaks, SB_Shrooms, SB_Tentacle</source>
-        <translation>SB_Bones, SB_Crystal, SB_Grassy, SB_Grove, SB_Haunty, SB_Oaks, SB_Shrooms, SB_Tentacle</translation>
+        <translation type="vanished">SB_Bones, SB_Crystal, SB_Grassy, SB_Grove, SB_Haunty, SB_Oaks, SB_Shrooms, SB_Tentacle</translation>
     </message>
     <message>
         <source>Bamboo, Blox, Cake, Cogs, EarthRise, Freeway</source>
-        <translation>Bamboo, Blox, Cake, Cogs, EarthRise, Freeway</translation>
+        <translation type="vanished">Bamboo, Blox, Cake, Cogs, EarthRise, Freeway</translation>
     </message>
     <message>
         <source>Castle, PirateFlag</source>
-        <translation>Castle, PirateFlag</translation>
+        <translation type="vanished">Castle, PirateFlag</translation>
     </message>
     <message>
         <source>ShoppaKing, TrophyRace</source>
-        <translation>ShoppaKing, TrophyRace</translation>
+        <translation type="vanished">ShoppaKing, TrophyRace</translation>
     </message>
     <message>
         <source>Battlefield</source>
-        <translation>Battlefield</translation>
+        <translation type="vanished">Battlefield</translation>
     </message>
     <message>
         <source>CTF_Blizzard</source>
-        <translation>CTF_Blizzard</translation>
+        <translation type="vanished">CTF_Blizzard</translation>
     </message>
     <message>
         <source>Cheese</source>
-        <translation>Cheese</translation>
+        <translation type="vanished">Cheese</translation>
     </message>
     <message>
         <source>ClimbHome</source>
-        <translation>ClimbHome</translation>
+        <translation type="vanished">ClimbHome</translation>
     </message>
     <message>
         <source>Lonely_Island</source>
-        <translation>Lonely_Island</translation>
+        <translation type="vanished">Lonely_Island</translation>
     </message>
     <message>
         <source>Octorama</source>
-        <translation>Octorama</translation>
+        <translation type="vanished">Octorama</translation>
     </message>
     <message>
         <source>portal</source>
-        <translation>portal</translation>
+        <translation type="vanished">portal</translation>
     </message>
     <message>
         <source>Ruler</source>
-        <translation>Ruler</translation>
+        <translation type="vanished">Ruler</translation>
     </message>
     <message>
         <source>Sticks</source>
-        <translation>Sticks</translation>
+        <translation type="vanished">Sticks</translation>
     </message>
     <message>
         <source>Forts</source>
-        <translation>Форты</translation>
+        <translation type="vanished">Форты</translation>
     </message>
     <message>
         <source>EvilChicken</source>
-        <translation>EvilChicken</translation>
+        <translation type="vanished">EvilChicken</translation>
     </message>
     <message>
         <source>Olympic</source>
-        <translation>Olympic</translation>
+        <translation type="vanished">Olympic</translation>
     </message>
     <message>
         <source>Tank</source>
-        <translation>Tank</translation>
+        <translation type="vanished">Tank</translation>
     </message>
     <message>
         <source>Snail</source>
-        <translation>Snail</translation>
+        <translation type="vanished">Snail</translation>
     </message>
     <message>
         <source>SteelTower</source>
-        <translation>SteelTower</translation>
+        <translation type="vanished">SteelTower</translation>
     </message>
     <message>
         <source>Hats, graves, other</source>
-        <translation>Шапки, надгробья и другое</translation>
+        <translation type="vanished">Шапки, надгробья и другое</translation>
     </message>
     <message>
         <source>See CREDITS text file</source>
-        <translation>Смотрите файл CREDITS</translation>
+        <translation type="vanished">Смотрите файл CREDITS</translation>
     </message>
     <message>
         <source>Sounds</source>
-        <translation>Звуки</translation>
+        <translation type="vanished">Звуки</translation>
     </message>
     <message>
         <source>Hedgehogs voice</source>
-        <translation>Голоса ёжиков</translation>
+        <translation type="vanished">Голоса ёжиков</translation>
     </message>
     <message>
         <source>Default_pl, Russian_pl voices</source>
-        <translation>Default_pl, Russian_pl голоса</translation>
+        <translation type="vanished">Default_pl, Russian_pl голоса</translation>
     </message>
     <message>
         <source>Various authors from www.freesound.org (see CREDITS text file)</source>
-        <translation>Различные авторы с www.freesound.org (смотрите файл CREDITS)</translation>
+        <translation type="vanished">Различные авторы с www.freesound.org (смотрите файл CREDITS)</translation>
     </message>
     <message>
         <source>Music</source>
-        <translation>Музыка</translation>
+        <translation type="vanished">Музыка</translation>
     </message>
     <message>
         <source>City, Rock, others</source>
-        <translation>City, Rock, другое</translation>
+        <translation type="vanished">City, Rock, другое</translation>
     </message>
     <message>
         <source>Compost</source>
-        <translation>Compost</translation>
+        <translation type="vanished">Compost</translation>
     </message>
     <message>
         <source>EarthRise, oriental, Pirate, snow</source>
-        <translation>EarthRise, oriental, Pirate, snow</translation>
+        <translation type="vanished">EarthRise, oriental, Pirate, snow</translation>
     </message>
     <message>
         <source>Fruit, Jungle</source>
-        <translation>Fruit, Jungle</translation>
+        <translation type="vanished">Fruit, Jungle</translation>
     </message>
     <message>
         <source>Nature</source>
-        <translation>Nature</translation>
+        <translation type="vanished">Nature</translation>
     </message>
     <message>
         <source>olympics_sd</source>
-        <translation>olympics_sd</translation>
+        <translation type="vanished">olympics_sd</translation>
     </message>
     <message>
         <source>sdmusic (Hitman [sheepluva edit])</source>
-        <translation>sdmusic (Hitman [sheepluva edit])</translation>
+        <translation type="vanished">sdmusic (Hitman [sheepluva edit])</translation>
     </message>
     <message>
         <source>Translations</source>
-        <translation>Переводы</translation>
+        <translation type="vanished">Переводы</translation>
     </message>
     <message>
         <source>Brazilian Portuguese</source>
-        <translation>Бразильский, Португальский</translation>
+        <translation type="vanished">Бразильский, Португальский</translation>
     </message>
     <message>
         <source>Bulgarian</source>
-        <translation>Болгарский</translation>
+        <translation type="vanished">Болгарский</translation>
     </message>
     <message>
         <source>Czech</source>
-        <translation>Чешский</translation>
+        <translation type="vanished">Чешский</translation>
     </message>
     <message>
         <source>Chinese</source>
-        <translation>Китайский</translation>
+        <translation type="vanished">Китайский</translation>
     </message>
     <message>
         <source>Finnish</source>
-        <translation>Финский</translation>
+        <translation type="vanished">Финский</translation>
     </message>
     <message>
         <source>French</source>
-        <translation>Французский</translation>
+        <translation type="vanished">Французский</translation>
     </message>
     <message>
         <source>German</source>
-        <translation>Немецкий</translation>
+        <translation type="vanished">Немецкий</translation>
     </message>
     <message>
         <source>Greek</source>
-        <translation>Греческий</translation>
+        <translation type="vanished">Греческий</translation>
     </message>
     <message>
         <source>Italian</source>
-        <translation>Итальянский</translation>
+        <translation type="vanished">Итальянский</translation>
     </message>
     <message>
         <source>Japanese</source>
-        <translation>Японский</translation>
+        <translation type="vanished">Японский</translation>
     </message>
     <message>
         <source>Korean</source>
-        <translation>Корейский</translation>
+        <translation type="vanished">Корейский</translation>
     </message>
     <message>
         <source>Lithuanian</source>
-        <translation>Литовский</translation>
+        <translation type="vanished">Литовский</translation>
     </message>
     <message>
         <source>Polish</source>
-        <translation>Польский</translation>
+        <translation type="vanished">Польский</translation>
     </message>
     <message>
         <source>Portuguese</source>
-        <translation>Португальский</translation>
+        <translation type="vanished">Португальский</translation>
     </message>
     <message>
         <source>Russian</source>
-        <translation>Русский</translation>
+        <translation type="vanished">Русский</translation>
     </message>
     <message>
         <source>Scottish Gaelic</source>
-        <translation>Шотландский Гэльский</translation>
+        <translation type="vanished">Шотландский Гэльский</translation>
     </message>
     <message>
         <source>Slovak</source>
-        <translation>Словацкий</translation>
+        <translation type="vanished">Словацкий</translation>
     </message>
     <message>
         <source>Spanish</source>
-        <translation>Испанский</translation>
+        <translation type="vanished">Испанский</translation>
     </message>
     <message>
         <source>Swedish</source>
-        <translation>Шведский</translation>
+        <translation type="vanished">Шведский</translation>
     </message>
     <message>
         <source>Ukrainian</source>
-        <translation>Украинский</translation>
+        <translation type="vanished">Украинский</translation>
     </message>
     <message>
         <source>Special thanks</source>
-        <translation>Отдельные благодарности</translation>
+        <translation type="vanished">Отдельные благодарности</translation>
     </message>
     <message>
         <source>Project founder</source>
-        <translation>Основатель проекта</translation>
-    </message>
-    <message>
-        <source>Hungarian</source>
-        <translation type="unfinished"></translation>
+        <translation type="vanished">Основатель проекта</translation>
     </message>
 </context>
 <context>
     <name>server</name>
     <message>
         <source>Nickname is already in use</source>
-        <translation>Псевдоним уже используется</translation>
+        <translation type="vanished">Псевдоним уже используется</translation>
     </message>
     <message>
         <source>No checker rights</source>
-        <translation>Нет прав для проверки</translation>
+        <translation type="vanished">Нет прав для проверки</translation>
     </message>
     <message>
         <source>Authentication failed</source>
-        <translation>Ошибка аутентификации</translation>
+        <translation type="vanished">Ошибка аутентификации</translation>
     </message>
     <message>
         <source>60 seconds cooldown after kick</source>
-        <translation>60 секунд отдыха после кика</translation>
+        <translation type="vanished">60 секунд отдыха после кика</translation>
     </message>
     <message>
         <source>kicked</source>
-        <translation>выкинут</translation>
+        <translation type="vanished">выкинут</translation>
     </message>
     <message>
         <source>Ping timeout</source>
-        <translation>Тайм-аут пинга</translation>
+        <translation type="vanished">Тайм-аут пинга</translation>
     </message>
     <message>
         <source>New voting started</source>
-        <translation>Началось новое голосование</translation>
+        <translation type="vanished">Началось новое голосование</translation>
     </message>
     <message>
         <source>kick</source>
-        <translation>выкинуть</translation>
+        <translation type="vanished">выкинуть</translation>
     </message>
     <message>
         <source>map</source>
-        <translation>карта</translation>
+        <translation type="vanished">карта</translation>
     </message>
     <message>
         <source>pause</source>
-        <translation>пауза</translation>
+        <translation type="vanished">пауза</translation>
     </message>
     <message>
         <source>Reconnected too fast</source>
-        <translation>Слишком быстрое переподключение</translation>
+        <translation type="vanished">Слишком быстрое переподключение</translation>
     </message>
     <message>
         <source>Warning! Chat flood protection activated</source>
-        <translation>Внимание! В чате включена защита от флуда</translation>
+        <translation type="vanished">Внимание! В чате включена защита от флуда</translation>
     </message>
     <message>
         <source>Excess flood</source>
-        <translation>Избыток флуда</translation>
+        <translation type="vanished">Избыток флуда</translation>
     </message>
     <message>
         <source>Game messages flood detected - 1</source>
-        <translation>Обнаружены флудовые сообщения в количестве - 1</translation>
+        <translation type="vanished">Обнаружены флудовые сообщения в количестве - 1</translation>
     </message>
     <message>
         <source>Warning! Joins flood protection activated</source>
-        <translation>Предупреждение! Защита от флуда активирована</translation>
+        <translation type="vanished">Предупреждение! Защита от флуда активирована</translation>
     </message>
     <message>
         <source>new seed</source>
-        <translation>новое зерно</translation>
+        <translation type="vanished">новое зерно</translation>
     </message>
     <message>
         <source>/maxteams: specify number from 2 to 8</source>
-        <translation>/maxteams: укажите число от 2 до 8</translation>
+        <translation type="vanished">/maxteams: укажите число от 2 до 8</translation>
     </message>
     <message>
         <source>The game can&apos;t be started with less than two clans!</source>
-        <translation>Игра не может быть начата пока не будет как минимум две команды!</translation>
+        <translation type="vanished">Игра не может быть начата пока не будет как минимум две команды!</translation>
     </message>
     <message>
         <source>Empty config entry.</source>
-        <translation>Пустой конфиг.</translation>
+        <translation type="vanished">Пустой конфиг.</translation>
     </message>
     <message>
         <source>Access denied.</source>
-        <translation>Доступ запрещён.</translation>
+        <translation type="vanished">Доступ запрещён.</translation>
     </message>
     <message>
         <source>You&apos;re not the room master!</source>
-        <translation>Вы не лидер комнаты!</translation>
+        <translation type="vanished">Вы не лидер комнаты!</translation>
     </message>
     <message>
         <source>Corrupted hedgehogs info!</source>
-        <translation>Повреждена информация о ёжиках!</translation>
+        <translation type="vanished">Повреждена информация о ёжиках!</translation>
     </message>
     <message>
         <source>Too many teams!</source>
-        <translation>Слишком много команд!</translation>
+        <translation type="vanished">Слишком много команд!</translation>
     </message>
     <message>
         <source>Too many hedgehogs!</source>
-        <translation>Слишком много ёжиков!</translation>
+        <translation type="vanished">Слишком много ёжиков!</translation>
     </message>
     <message>
         <source>There&apos;s already a team with same name in the list.</source>
-        <translation>В списке уже есть команда с таким же названием.</translation>
+        <translation type="vanished">В списке уже есть команда с таким же названием.</translation>
     </message>
     <message>
         <source>Joining not possible: Round is in progress.</source>
-        <translation>Присоединение невозможно: Идёт раунд.</translation>
+        <translation type="vanished">Присоединение невозможно: Идёт раунд.</translation>
     </message>
     <message>
         <source>This room currently does not allow adding new teams.</source>
-        <translation>В этой комнате сейчас нельзя добавлять новые команды.</translation>
+        <translation type="vanished">В этой комнате сейчас нельзя добавлять новые команды.</translation>
     </message>
     <message>
         <source>Error: The team you tried to remove does not exist.</source>
-        <translation>Ошибка: Вы пытаетесь удалить несуществующую команду.</translation>
+        <translation type="vanished">Ошибка: Вы пытаетесь удалить несуществующую команду.</translation>
     </message>
     <message>
         <source>You can&apos;t remove a team you don&apos;t own.</source>
-        <translation>Вы не можете удалить чужую команду.</translation>
+        <translation type="vanished">Вы не можете удалить чужую команду.</translation>
     </message>
     <message>
         <source>Illegal room name! The room name must be between 1-40 characters long, must not have a trailing or leading space and must not have any of these characters: $()*+?[]^{|}</source>
-        <translation>Некорректное название комнаты! Название должно иметь длину от 1 до 40 символов, не должно иметь пробелов в начале и конце и не должно содержать следующие символы: $()*+?[]^{|}</translation>
+        <translation type="vanished">Некорректное название комнаты! Название должно иметь длину от 1 до 40 символов, не должно иметь пробелов в начале и конце и не должно содержать следующие символы: $()*+?[]^{|}</translation>
     </message>
     <message>
         <source>A room with the same name already exists.</source>
-        <translation>Комната с таким названием уже существует.</translation>
+        <translation type="vanished">Комната с таким названием уже существует.</translation>
     </message>
     <message>
         <source>/callvote kick: You need to specify a nickname.</source>
-        <translation>/callvote kick: Укажите ник</translation>
+        <translation type="vanished">/callvote kick: Укажите ник</translation>
     </message>
     <message>
         <source>/callvote kick: No such user!</source>
-        <translation>/callvote kick: Нет такого пользователя!</translation>
+        <translation type="vanished">/callvote kick: Нет такого пользователя!</translation>
     </message>
     <message>
         <source>/callvote map: No such map!</source>
-        <translation>/callvote map: Нет такой карты!</translation>
+        <translation type="vanished">/callvote map: Нет такой карты!</translation>
     </message>
     <message>
         <source>/callvote pause: No game in progress!</source>
-        <translation>/callvote pause: Игра не запущена!</translation>
+        <translation type="vanished">/callvote pause: Игра не запущена!</translation>
     </message>
     <message>
         <source>/callvote hedgehogs: Specify number from 1 to 8.</source>
-        <translation>/callvote hedgehogs: Укажите число от 1 до 8.</translation>
+        <translation type="vanished">/callvote hedgehogs: Укажите число от 1 до 8.</translation>
     </message>
     <message>
         <source>Illegal room name! A room name must be between 1-40 characters long, must not have a trailing or leading space and must not have any of these characters: $()*+?[]^{|}</source>
-        <translation>Некорректное название комнаты! Название должно иметь длину от 1 до 40 символов, не должно иметь пробелов в начале и конце и не должно содержать следующие символы: $()*+?[]^{|}</translation>
+        <translation type="vanished">Некорректное название комнаты! Название должно иметь длину от 1 до 40 символов, не должно иметь пробелов в начале и конце и не должно содержать следующие символы: $()*+?[]^{|}</translation>
     </message>
     <message>
         <source>No such room.</source>
-        <translation>Нет такой комнаты.</translation>
+        <translation type="vanished">Нет такой комнаты.</translation>
     </message>
     <message>
         <source>Room version incompatible to your Hedgewars version!</source>
-        <translation>Версия комнаты не совместима с версией вашей игры!</translation>
+        <translation type="vanished">Версия комнаты не совместима с версией вашей игры!</translation>
     </message>
     <message>
         <source>Access denied. This room currently doesn&apos;t allow joining.</source>
-        <translation>Доступ запрещён. К этой комнате сейчас запрещено подсоединяться.</translation>
+        <translation type="vanished">Доступ запрещён. К этой комнате сейчас запрещено подсоединяться.</translation>
     </message>
     <message>
         <source>Access denied. This room is for registered users only.</source>
-        <translation>Доступ запрещён. Эта комната только для зарегистрированных пользователей.</translation>
+        <translation type="vanished">Доступ запрещён. Эта комната только для зарегистрированных пользователей.</translation>
     </message>
     <message>
         <source>You are banned from this room.</source>
-        <translation>Вы забанены в этой комнате.</translation>
+        <translation type="vanished">Вы забанены в этой комнате.</translation>
     </message>
     <message>
         <source>Nickname already provided.</source>
-        <translation>Псевдоним уже предоставлен.</translation>
+        <translation type="vanished">Псевдоним уже предоставлен.</translation>
     </message>
     <message>
         <source>Illegal nickname! Nicknames must be between 1-40 characters long, must not have a trailing or leading space and must not have any of these characters: $()*+?[]^{|}</source>
-        <translation>Некорректный ник! Ник должен иметь длину от 1 до 40 символов, не должен иметь пробелов в начале и конце и не должен содержать следующие символы: $()*+?[]^{|}</translation>
+        <translation type="vanished">Некорректный ник! Ник должен иметь длину от 1 до 40 символов, не должен иметь пробелов в начале и конце и не должен содержать следующие символы: $()*+?[]^{|}</translation>
     </message>
     <message>
         <source>Protocol already known.</source>
-        <translation>Протокол уже известен.</translation>
+        <translation type="vanished">Протокол уже известен.</translation>
     </message>
     <message>
         <source>Bad number.</source>
-        <translation>Плохое число.</translation>
+        <translation type="vanished">Плохое число.</translation>
     </message>
     <message>
         <source>There&apos;s no voting going on.</source>
-        <translation>Сейчас не идёт голосование.</translation>
+        <translation type="vanished">Сейчас не идёт голосование.</translation>
     </message>
     <message>
         <source>You already have voted.</source>
-        <translation>Вы уже проголосовали.</translation>
+        <translation type="vanished">Вы уже проголосовали.</translation>
     </message>
     <message>
         <source>Your vote has been counted.</source>
-        <translation>Ваш голос был учтён.</translation>
+        <translation type="vanished">Ваш голос был учтён.</translation>
     </message>
     <message>
         <source>Voting closed.</source>
-        <translation>Голосование закрыто.</translation>
+        <translation type="vanished">Голосование закрыто.</translation>
     </message>
     <message>
         <source>Pause toggled.</source>
-        <translation>Включена пауза.</translation>
+        <translation type="vanished">Включена пауза.</translation>
     </message>
     <message>
         <source>Voting expired.</source>
-        <translation>Время голосования истекло.</translation>
+        <translation type="vanished">Время голосования истекло.</translation>
     </message>
     <message>
         <source>hedgehogs per team: </source>
-        <translation>ёжиков на команду: </translation>
+        <translation type="vanished">ёжиков на команду: </translation>
     </message>
     <message>
         <source>/info &lt;player&gt;: Show info about player</source>
-        <translation>/info &lt;имя_игрока&gt;: Показать информацию об игроке</translation>
+        <translation type="vanished">/info &lt;имя_игрока&gt;: Показать информацию об игроке</translation>
     </message>
     <message>
         <source>/me &lt;message&gt;: Chat action, e.g. &apos;/me eats pizza&apos; becomes &apos;* Player eats pizza&apos;</source>
-        <translation>/me &lt;сообщение&gt;: Действие в чате, например &apos;/me ест пиццу&apos; становится &apos;* Игрок ест пиццу&apos;</translation>
+        <translation type="vanished">/me &lt;сообщение&gt;: Действие в чате, например &apos;/me ест пиццу&apos; становится &apos;* Игрок ест пиццу&apos;</translation>
     </message>
     <message>
         <source>/rnd: Flip a virtual coin and reply with &apos;heads&apos; or &apos;tails&apos;</source>
-        <translation>/rnd: Подбросить виртуальную монетку и узнать, выпал &apos;орёл&apos; или &apos;решка&apos;</translation>
+        <translation type="vanished">/rnd: Подбросить виртуальную монетку и узнать, выпал &apos;орёл&apos; или &apos;решка&apos;</translation>
     </message>
     <message>
         <source>/rnd [A] [B] [C] [...]: Reply with a random word from the given list</source>
-        <translation>/rnd [A] [B] [C] [...]: Получить случайное слово из заданного списка</translation>
+        <translation type="vanished">/rnd [A] [B] [C] [...]: Получить случайное слово из заданного списка</translation>
     </message>
     <message>
         <source>/watch &lt;id&gt;: Watch a demo stored on the server with the given ID</source>
-        <translation>/watch &lt;id&gt;: Посмотреть демку, сохранённую на сервере с указанным номером</translation>
+        <translation type="vanished">/watch &lt;id&gt;: Посмотреть демку, сохранённую на сервере с указанным номером</translation>
     </message>
     <message>
         <source>/help: Show chat command help</source>
-        <translation>/help: Показать помощь по командам чата</translation>
+        <translation type="vanished">/help: Показать помощь по командам чата</translation>
     </message>
     <message>
         <source>/callvote [arguments]: Start a vote</source>
-        <translation>/callvote [аргументы]: Начать голосование</translation>
+        <translation type="vanished">/callvote [аргументы]: Начать голосование</translation>
     </message>
     <message>
         <source>/vote &lt;yes/no&gt;: Vote &apos;yes&apos; or &apos;no&apos; for active vote</source>
-        <translation>/vote &lt;yes/no&gt;: Проголосовать &apos;да&apos; или &apos;нет&apos; в текущем голосовании</translation>
+        <translation type="vanished">/vote &lt;yes/no&gt;: Проголосовать &apos;да&apos; или &apos;нет&apos; в текущем голосовании</translation>
     </message>
     <message>
         <source>/delegate &lt;player&gt;: Surrender room control to player</source>
-        <translation>/delegate &lt;игрок&gt;: Передача управления комнатой выбранному игроку</translation>
+        <translation type="vanished">/delegate &lt;игрок&gt;: Передача управления комнатой выбранному игроку</translation>
     </message>
     <message>
         <source>/maxteams &lt;N&gt;: Limit maximum number of teams to N</source>
-        <translation>/maxteams &lt;N&gt;: Ограничить максимальное количество команд числом N</translation>
+        <translation type="vanished">/maxteams &lt;N&gt;: Ограничить максимальное количество команд числом N</translation>
     </message>
     <message>
         <source>/global &lt;message&gt;: Send global chat message which can be seen by everyone on the server</source>
-        <translation>/global &lt;сообщение&gt;: Отправить общее сообщение, которое будет видно всем на сервере</translation>
+        <translation type="vanished">/global &lt;сообщение&gt;: Отправить общее сообщение, которое будет видно всем на сервере</translation>
     </message>
     <message>
         <source>/registered_only: Toggle &apos;registered only&apos; state. If enabled, only registered players can join server</source>
-        <translation>/registered_only: Переключить режим &apos;только для зарегистрированных&apos;. Если включено, то только зарегистрированные игроки смогут присоединиться к серверу</translation>
+        <translation type="vanished">/registered_only: Переключить режим &apos;только для зарегистрированных&apos;. Если включено, то только зарегистрированные игроки смогут присоединиться к серверу</translation>
     </message>
     <message>
         <source>/super_power: Activate your super power. With it you can enter any room and are protected from kicking. Expires when you leave server</source>
-        <translation>/super_power: Активировать вашу суперсилу. С ней вы можете войти в любую комнату, и вас нельзя будет кикнуть. Действие заканчивается при выходе с сервера</translation>
+        <translation type="vanished">/super_power: Активировать вашу суперсилу. С ней вы можете войти в любую комнату, и вас нельзя будет кикнуть. Действие заканчивается при выходе с сервера</translation>
     </message>
     <message>
         <source>/stats: Query server stats</source>
-        <translation>/stats: Запросить статистику сервера</translation>
+        <translation type="vanished">/stats: Запросить статистику сервера</translation>
     </message>
     <message>
         <source>/force &lt;yes/no&gt;: Force vote result for active vote</source>
-        <translation>/force &lt;yes/no&gt;: Форсировать результат для активного голосования</translation>
+        <translation type="vanished">/force &lt;yes/no&gt;: Форсировать результат для активного голосования</translation>
     </message>
     <message>
         <source>/fix: Force this room to stay open when it is empty</source>
-        <translation>/fix: Заставить комнату быть открытой, когда она пустая</translation>
+        <translation type="vanished">/fix: Заставить комнату быть открытой, когда она пустая</translation>
     </message>
     <message>
         <source>/unfix: Undo the /fix command</source>
-        <translation>/unfix: Отменить /fix команду</translation>
+        <translation type="vanished">/unfix: Отменить /fix команду</translation>
     </message>
     <message>
         <source>List of lobby chat commands:</source>
-        <translation>Список команд чата в лобби:</translation>
+        <translation type="vanished">Список команд чата в лобби:</translation>
     </message>
     <message>
         <source>List of room chat commands:</source>
-        <translation>Список команд чата в комнате:</translation>
+        <translation type="vanished">Список команд чата в комнате:</translation>
     </message>
     <message>
         <source>Commands for server admins only:</source>
-        <translation>Комманды только для администратора сервера:</translation>
+        <translation type="vanished">Комманды только для администратора сервера:</translation>
     </message>
     <message>
         <source>room</source>
-        <translation>комната</translation>
+        <translation type="vanished">комната</translation>
     </message>
     <message>
         <source>lobby</source>
-        <translation>лобби</translation>
+        <translation type="vanished">лобби</translation>
     </message>
     <message>
         <source>(playing)</source>
-        <translation>(играет)</translation>
+        <translation type="vanished">(играет)</translation>
     </message>
     <message>
         <source>(spectating)</source>
-        <translation>(наблюдает)</translation>
+        <translation type="vanished">(наблюдает)</translation>
     </message>
     <message>
         <source>Player is not online.</source>
-        <translation>Игрок не в сети.</translation>
+        <translation type="vanished">Игрок не в сети.</translation>
     </message>
     <message>
         <source>/force: Please use &apos;yes&apos; or &apos;no&apos;.</source>
-        <translation>/force: Пожалуйста напишите &apos;yes&apos; или &apos;no&apos;.</translation>
+        <translation type="vanished">/force: Пожалуйста напишите &apos;yes&apos; или &apos;no&apos;.</translation>
     </message>
     <message>
         <source>/vote: Please use &apos;yes&apos; or &apos;no&apos;.</source>
-        <translation>/vote: Пожалуйста напишите &apos;yes&apos; или &apos;no&apos;.</translation>
+        <translation type="vanished">/vote: Пожалуйста напишите &apos;yes&apos; или &apos;no&apos;.</translation>
     </message>
     <message>
         <source>Kicked</source>
-        <translation>Кикнут</translation>
+        <translation type="vanished">Кикнут</translation>
     </message>
     <message>
         <source>This server only allows registered users to join.</source>
-        <translation>Этот сервер позволяет подсоединяться только зарегистрированным игрокам.</translation>
+        <translation type="vanished">Этот сервер позволяет подсоединяться только зарегистрированным игрокам.</translation>
     </message>
     <message>
         <source>heads</source>
-        <translation>орёл</translation>
+        <translation type="vanished">орёл</translation>
     </message>
     <message>
         <source>tails</source>
-        <translation>решка</translation>
+        <translation type="vanished">решка</translation>
     </message>
     <message>
         <source>This server does not support replays!</source>
-        <translation>Этот сервер не поддерживает проигрывание повторов!</translation>
+        <translation type="vanished">Этот сервер не поддерживает проигрывание повторов!</translation>
     </message>
     <message>
         <source>/greeting [message]: Set or clear greeting message to be shown to players who join the room</source>
-        <translation>/greeting [сообщение]: Поставить или очистить приветствие игрокам, которые присоединяются к комнате</translation>
+        <translation type="vanished">/greeting [сообщение]: Поставить или очистить приветствие игрокам, которые присоединяются к комнате</translation>
     </message>
     <message>
         <source>/save &lt;config ID&gt; &lt;config name&gt;: Add current room configuration as votable choice for /callvote map</source>
-        <translation>/save &lt;config ID&gt; &lt;имя конфигаe&gt;: Добавить текущую конфигурацию комнаты, как вариант голосования для /callvote карты</translation>
+        <translation type="vanished">/save &lt;config ID&gt; &lt;имя конфигаe&gt;: Добавить текущую конфигурацию комнаты, как вариант голосования для /callvote карты</translation>
     </message>
     <message>
         <source>/delete &lt;config ID&gt;: Delete a votable room configuration</source>
-        <translation>/delete &lt;config ID&gt;: Удалить конфигурацию комнаты из голосования</translation>
+        <translation type="vanished">/delete &lt;config ID&gt;: Удалить конфигурацию комнаты из голосования</translation>
     </message>
     <message>
         <source>/saveroom &lt;file name&gt;: Save all votable room configurations (and the greeting) of this room into a file</source>
-        <translation>/saveroom &lt;имя файла&gt;: Сохранить все конфигурации комнаты (и приветствие) для голосования в файл</translation>
+        <translation type="vanished">/saveroom &lt;имя файла&gt;: Сохранить все конфигурации комнаты (и приветствие) для голосования в файл</translation>
     </message>
     <message>
         <source>/loadroom &lt;file name&gt;: Load votable room configurations (and greeting) from a file</source>
-        <translation>/loadroom &lt;имя файла&gt;: Загрузить конфигурацию комнат (и приветствия) для голосования из файла</translation>
+        <translation type="vanished">/loadroom &lt;имя файла&gt;: Загрузить конфигурацию комнат (и приветствия) для голосования из файла</translation>
     </message>
     <message>
         <source>Super power activated.</source>
-        <translation>Суперсила активирована.</translation>
+        <translation type="vanished">Суперсила активирована.</translation>
     </message>
     <message>
         <source>Unknown command or invalid parameters. Say &apos;/help&apos; in chat for a list of commands.</source>
@@ -5142,79 +5152,79 @@ If this keeps happening, please click the &apos;%2&apos; button in the main menu
     </message>
     <message>
         <source>You can&apos;t kick yourself!</source>
-        <translation>Вы не можете кикнуть себя!</translation>
+        <translation type="vanished">Вы не можете кикнуть себя!</translation>
     </message>
     <message>
         <source>You can&apos;t kick the only other player!</source>
-        <translation>Вы не можете кикнуть единственного другого игрока!</translation>
+        <translation type="vanished">Вы не можете кикнуть единственного другого игрока!</translation>
     </message>
     <message>
         <source>The player is not in your room.</source>
-        <translation>Игрок не в вашей комнате.</translation>
+        <translation type="vanished">Игрок не в вашей комнате.</translation>
     </message>
     <message>
         <source>This player is protected from being kicked.</source>
-        <translation>Этого игрока нельзя кикнуть.</translation>
+        <translation type="vanished">Этого игрока нельзя кикнуть.</translation>
     </message>
     <message>
         <source>You&apos;re not the room master or a server admin!</source>
-        <translation>Вы не лидер комнаты или администатор сервера!</translation>
+        <translation type="vanished">Вы не лидер комнаты или администатор сервера!</translation>
     </message>
     <message>
         <source>You&apos;re already the room master.</source>
-        <translation>Вы уже лидер комнаты.</translation>
+        <translation type="vanished">Вы уже лидер комнаты.</translation>
     </message>
     <message>
         <source>Greeting message cleared.</source>
-        <translation>Сообщение приветствия очищено.</translation>
+        <translation type="vanished">Сообщение приветствия очищено.</translation>
     </message>
     <message>
         <source>Greeting message set.</source>
-        <translation>Сообщение приветствия установлено.</translation>
+        <translation type="vanished">Сообщение приветствия установлено.</translation>
     </message>
     <message>
         <source>/callvote kick: This is only allowed in rooms without a room master.</source>
-        <translation>/callvote kick: Команда доступна только в комнатах без лидера.</translation>
+        <translation type="vanished">/callvote kick: Команда доступна только в комнатах без лидера.</translation>
     </message>
     <message>
         <source>/callvote map: No maps available.</source>
-        <translation>/callvote map: Нет доступных карт.</translation>
+        <translation type="vanished">/callvote map: Нет доступных карт.</translation>
     </message>
     <message>
         <source>You&apos;re the new room master!</source>
-        <translation>Вы новый лидер комнаты!</translation>
+        <translation type="vanished">Вы новый лидер комнаты!</translation>
     </message>
     <message>
         <source>/quit: Quit the server</source>
-        <translation>/quit: Выйти с сервера</translation>
+        <translation type="vanished">/quit: Выйти с сервера</translation>
     </message>
     <message>
         <source>This command is only available in the lobby.</source>
-        <translation>Эта команда доступна только в лобби.</translation>
+        <translation type="vanished">Эта команда доступна только в лобби.</translation>
     </message>
     <message>
         <source>This command is only available in rooms.</source>
-        <translation>Эта команда доступна только в комнате.</translation>
+        <translation type="vanished">Эта команда доступна только в комнате.</translation>
     </message>
     <message>
         <source>This server no longer allows unregistered players to join.</source>
-        <translation>Этот сервер больше не позволяет присоединяться незарегистрированным игрокам.</translation>
+        <translation type="vanished">Этот сервер больше не позволяет присоединяться незарегистрированным игрокам.</translation>
     </message>
     <message>
         <source>This server now allows unregistered players to join.</source>
-        <translation>Этот сервер теперь позволяет присоединяться незарегистрированным игрокам.</translation>
+        <translation type="vanished">Этот сервер теперь позволяет присоединяться незарегистрированным игрокам.</translation>
     </message>
     <message>
         <source>Available callvote commands: hedgehogs &lt;number&gt;, pause, newseed, map &lt;name&gt;, kick &lt;player&gt;</source>
-        <translation>Доступные команды голосования: hedgehogs &lt;number&gt;, pause, newseed, map &lt;name&gt;, kick &lt;player&gt;</translation>
+        <translation type="vanished">Доступные команды голосования: hedgehogs &lt;number&gt;, pause, newseed, map &lt;name&gt;, kick &lt;player&gt;</translation>
     </message>
     <message>
         <source>Please confirm server restart with &apos;/restart_server yes&apos;.</source>
-        <translation>Пожалуйста, подтвердите перезапуск сервера с помощью &apos;/restart_server yes&apos;.</translation>
+        <translation type="vanished">Пожалуйста, подтвердите перезапуск сервера с помощью &apos;/restart_server yes&apos;.</translation>
     </message>
     <message>
         <source>Warning! Room name change flood protection activated</source>
-        <translation>Внимание! Включена защита от частой смены названия комнаты</translation>
+        <translation type="vanished">Внимание! Включена защита от частой смены названия комнаты</translation>
     </message>
 </context>
 </TS>

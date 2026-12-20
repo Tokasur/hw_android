@@ -2,8 +2,11 @@ use super::{
     actions::{Destination, DestinationGroup},
     Response,
 };
-use crate::core::anteroom::HwAnteroom;
-use crate::core::server::HwRoomOrServer;
+use crate::core::{
+    anteroom::HwAnteroom,
+    flood::{FloodAction, FloodEvent},
+    server::HwRoomOrServer,
+};
 use crate::handlers::actions::ToPendingMessage;
 use crate::{
     core::{
@@ -15,33 +18,36 @@ use crate::{
         },
         types::{ClientId, RoomId},
     },
-    utils::to_engine_msg,
+    utils::{loc, to_engine_msg},
 };
 use hedgewars_network_protocol::{
     messages::{
-        add_flags, remove_flags, server_chat,
-        HwProtocolMessage::{self, Rnd},
+        add_flags, remove_flags, server_chat, HwProtocolMessage,
         HwServerMessage::{self, *},
         ProtocolFlags as Flags,
     },
-    types::{GameCfg, RoomConfig, TeamInfo, Vote, VoteType, MAX_HEDGEHOGS_PER_TEAM},
+    types::{RoomConfig, TeamInfo, VoteType, MAX_HEDGEHOGS_PER_TEAM},
 };
-use rand::{self, seq::SliceRandom, thread_rng, Rng};
-use std::{iter::once, mem::replace};
+use log::*;
+use rand::{seq::SliceRandom, thread_rng};
+use std::iter::once;
 
 pub fn rnd_reply(options: &[String]) -> HwServerMessage {
     let mut rng = thread_rng();
 
-    let reply = if options.is_empty() {
-        (["heads", "tails"].choose(&mut rng).unwrap()).to_string()
+    let (nick, reply) = if options.is_empty() {
+        (
+            "[random]".to_string(),
+            (*[loc("heads"), loc("tails")].choose(&mut rng).unwrap()).to_string(),
+        )
     } else {
-        options.choose(&mut rng).unwrap().clone()
+        (
+            "(random)".to_string(),
+            options.choose(&mut rng).unwrap().clone(),
+        )
     };
 
-    ChatMsg {
-        nick: "[random]".to_string(),
-        msg: reply,
-    }
+    ChatMsg { nick, msg: reply }
 }
 
 pub fn get_lobby_join_data(server: &HwServer, response: &mut Response) {
@@ -60,7 +66,14 @@ pub fn get_lobby_join_data(server: &HwServer, response: &mut Response) {
         flags.push(Flags::Contributor)
     }
 
-    let all_nicks: Vec<_> = server.collect_nicks(|_| true);
+    let all_nicks: Vec<_> = once(client.nick.clone())
+        .chain(
+            server
+                .iter_clients()
+                .filter(|c| c.id != client_id)
+                .map(|c| c.nick.clone()),
+        )
+        .collect();
 
     let mut flag_selectors = [
         (
@@ -83,6 +96,7 @@ pub fn get_lobby_join_data(server: &HwServer, response: &mut Response) {
     let rooms_msg = Rooms(
         server
             .iter_rooms()
+            .filter(|r| r.protocol_number != 0)
             .flat_map(|r| {
                 r.info(
                     r.master_id.map(|id| server.client(id)),
@@ -92,18 +106,15 @@ pub fn get_lobby_join_data(server: &HwServer, response: &mut Response) {
             .collect(),
     );
 
-    response.add(LobbyJoined(nick).send_all().but_self());
-    response.add(
-        ClientFlags(add_flags(&flags), all_nicks.clone())
-            .send_all()
-            .but_self(),
-    );
-
+    response.add(LobbyJoined(nick.clone()).send_all().but_self());
     response.add(LobbyJoined(all_nicks).send_self());
     for (flag, nicks) in &mut flag_selectors {
         if !nicks.is_empty() {
             response.add(ClientFlags(add_flags(&[*flag]), std::mem::take(nicks)).send_self());
         }
+    }
+    if !flags.is_empty() {
+        response.add(ClientFlags(add_flags(&flags), nick).send_all());
     }
 
     response.add(server_msg.send_self());
@@ -140,36 +151,38 @@ pub fn get_room_join_data<'a, I: Iterator<Item = &'a HwClient> + Clone>(
     }
 
     let nick = client.nick.clone();
-    response.add(
-        RoomJoined(vec![nick.clone()])
-            .send_all()
-            .in_room(room.id)
-            .but_self(),
-    );
+    response.add(RoomJoined(vec![nick.clone()]).send_all().in_room(room.id));
     response.add(ClientFlags(add_flags(&[Flags::InRoom]), vec![nick.clone()]).send_all());
-    let nicks = once(nick.clone())
-        .chain(
-            room_clients
-                .clone()
-                .filter(|c| c.id != client.id)
-                .map(|c| c.nick.clone()),
-        )
-        .collect();
+    response.add(
+        ClientFlags(remove_flags(&[Flags::Ready]), vec![nick.clone()])
+            .send_all()
+            .in_room(room.id),
+    );
 
-    response.add(RoomJoined(nicks).send_self());
+    let other_clients = room_clients.clone().filter(|c| c.id != client.id);
+    let other_nicks: Vec<String> = other_clients.clone().map(|c| c.nick.clone()).collect();
+    if !other_nicks.is_empty() {
+        response.add(RoomJoined(other_nicks).send_self());
+    }
+
+    if let Some(master_client) = master {
+        response.add(
+            ClientFlags(
+                add_flags(&[Flags::RoomMaster]),
+                vec![master_client.nick.clone()],
+            )
+            .send_self(),
+        );
+    }
 
     let mut flag_selectors = [
         (
-            Flags::RoomMaster,
-            partition_nicks(room_clients.clone(), |c| c.is_master()),
-        ),
-        (
             Flags::Ready,
-            partition_nicks(room_clients.clone(), |c| c.is_ready()),
+            partition_nicks(other_clients.clone(), |c| c.is_ready()),
         ),
         (
             Flags::InGame,
-            partition_nicks(room_clients.clone(), |c| c.is_in_game()),
+            partition_nicks(other_clients, |c| c.is_in_game()),
         ),
     ];
 
@@ -185,13 +198,13 @@ pub fn get_room_join_data<'a, I: Iterator<Item = &'a HwClient> + Clone>(
         }
     }
 
-    get_active_room_teams(room, Destination::ToSelf, response);
     get_active_room_config(room, Destination::ToSelf, response);
+    get_active_room_teams(room, Destination::ToSelf, response);
 
     if !room.greeting.is_empty() {
         response.add(
             ChatMsg {
-                nick: "[greeting]".to_string(),
+                nick: "(greeting)".to_string(),
                 msg: room.greeting.clone(),
             }
             .send_self(),
@@ -199,12 +212,12 @@ pub fn get_room_join_data<'a, I: Iterator<Item = &'a HwClient> + Clone>(
     }
 
     if let Some(info) = &room.game_info {
+        response.add(RunGame.send_self());
         response.add(
-            ClientFlags(add_flags(&[Flags::Ready, Flags::InGame]), vec![nick])
+            ClientFlags(add_flags(&[Flags::InGame]), vec![nick])
                 .send_all()
                 .in_room(room.id),
         );
-        response.add(RunGame.send_self());
 
         response.add(
             ForwardEngineMessage(
@@ -215,7 +228,7 @@ pub fn get_room_join_data<'a, I: Iterator<Item = &'a HwClient> + Clone>(
             .send_self(),
         );
 
-        for team in info.client_teams(client.id) {
+        for team in room.client_teams(client.id) {
             response.add(
                 ForwardEngineMessage(vec![to_engine_msg(once(b'G').chain(team.name.bytes()))])
                     .send_all()
@@ -226,29 +239,6 @@ pub fn get_room_join_data<'a, I: Iterator<Item = &'a HwClient> + Clone>(
         if info.is_paused {
             response.add(ForwardEngineMessage(vec![to_engine_msg(once(b'I'))]).send_self());
         }
-
-        for original_team in &info.original_teams {
-            if let Some(team) = room.find_team(|team| team.name == original_team.info.name) {
-                if *team != original_team.info {
-                    response.add(TeamRemove(original_team.info.name.clone()).send_self());
-                    response.add(TeamAdd(team.to_protocol()).send_self());
-                }
-            } else {
-                response.add(TeamRemove(original_team.info.name.clone()).send_self());
-            }
-        }
-
-        for team in &room.teams {
-            if !info
-                .original_teams
-                .iter()
-                .any(|original_team| original_team.info.name == team.info.name)
-            {
-                response.add(TeamAdd(team.info.to_protocol()).send_self());
-            }
-        }
-
-        get_room_config_impl(room.config(), Destination::ToSelf, response);
     }
 
     get_room_update(protocols, None, room, master, response);
@@ -259,35 +249,37 @@ pub fn get_room_join_error(error: JoinRoomError, response: &mut Response) {
     match error {
         JoinRoomError::DoesntExist => response.warn(NO_ROOM),
         JoinRoomError::WrongProtocol => response.warn(INCOMPATIBLE_ROOM_PROTOCOL),
-        JoinRoomError::WrongPassword => {
-            response.add(Notice("WrongPassword".to_string()).send_self())
-        }
+        JoinRoomError::WrongPassword => response.add(Notice("2".to_string()).send_self()),
         JoinRoomError::Full => response.warn(ROOM_FULL),
         JoinRoomError::Restricted => response.warn(ROOM_JOIN_RESTRICTED),
         JoinRoomError::RegistrationRequired => response.warn(ROOM_REGISTRATION_REQUIRED),
+        JoinRoomError::RoomBanned => response.warn(loc("You are banned from this room.")),
     }
 }
 
 pub fn get_remove_teams_data(
     room_id: RoomId,
     was_in_game: bool,
+    skip_self: bool,
     removed_teams: Vec<String>,
     response: &mut Response,
 ) {
-    if was_in_game {
-        for team_name in &removed_teams {
+    for team_name in removed_teams {
+        let mut msg = TeamRemove(team_name.clone()).send_all().in_room(room_id);
+        if skip_self {
+            msg = msg.but_self();
+        }
+        response.add(msg);
+        if was_in_game {
             let remove_msg = to_engine_msg(once(b'F').chain(team_name.bytes()));
 
-            response.add(
-                ForwardEngineMessage(vec![remove_msg])
-                    .send_all()
-                    .in_room(room_id)
-                    .but_self(),
-            );
-        }
-    } else {
-        for team_name in removed_teams {
-            response.add(TeamRemove(team_name).send_all().in_room(room_id));
+            let mut em_msg = ForwardEngineMessage(vec![remove_msg])
+                .send_all()
+                .in_room(room_id);
+            if skip_self {
+                em_msg = em_msg.but_self();
+            }
+            response.add(em_msg);
         }
     }
 }
@@ -299,7 +291,25 @@ pub fn get_room_leave_result(
     result: LeaveRoomResult,
     response: &mut Response,
 ) {
-    let client = server.client(response.client_id);
+    get_room_leave_result_for_client(
+        server,
+        room,
+        response.client_id,
+        leave_message,
+        result,
+        response,
+    );
+}
+
+pub fn get_room_leave_result_for_client(
+    server: &HwServer,
+    room: &HwRoom,
+    leaving_client_id: ClientId,
+    leave_message: &str,
+    result: LeaveRoomResult,
+    response: &mut Response,
+) {
+    let client = server.client(leaving_client_id);
     response.add(ClientFlags(remove_flags(&[Flags::InRoom]), vec![client.nick.clone()]).send_all());
 
     match result {
@@ -313,13 +323,13 @@ pub fn get_room_leave_result(
             new_master,
             was_in_game,
             removed_teams,
+            end_game_result,
         } => {
             if !is_empty {
                 response.add(
                     RoomLeft(client.nick.clone(), leave_message.to_string())
                         .send_all()
-                        .in_room(room.id)
-                        .but_self(),
+                        .in_room(room.id),
                 );
             }
 
@@ -335,17 +345,28 @@ pub fn get_room_leave_result(
 
                 if let Some(new_master_id) = new_master {
                     let new_master_nick = server.client(new_master_id).nick.clone();
+                    response.add(RoomControlAccess(true).send(new_master_id));
                     response.add(
                         ClientFlags(add_flags(&[Flags::RoomMaster]), vec![new_master_nick])
                             .send_all()
                             .in_room(room.id),
                     );
+                    response.add(
+                        server_chat(loc("You're the new room master!").to_string())
+                            .send(new_master_id),
+                    );
                 }
+
+                response.add(Notice("1".to_string()).send(leaving_client_id));
             }
 
-            get_remove_teams_data(room.id, was_in_game, removed_teams, response);
+            get_remove_teams_data(room.id, was_in_game, false, removed_teams, response);
 
-            let master = new_master.or(Some(client.id)).map(|id| server.client(id));
+            if let Some(end_result) = end_game_result {
+                get_end_game_result(server, room.id, end_result, response);
+            }
+
+            let master = new_master.map(|id| server.client(id));
 
             get_room_update(
                 server.all_client_protocols().into_iter(),
@@ -365,25 +386,146 @@ pub fn remove_client(
     msg: String,
 ) {
     let client_id = response.client_id();
-    let client = server.client(client_id);
-    let nick = client.nick.clone();
-    anteroom.forget_nick(&nick);
+    remove_client_by_id(server, anteroom, client_id, response, msg);
+}
+
+pub fn remove_client_by_id(
+    server: &mut HwServer,
+    anteroom: &mut HwAnteroom,
+    client_id: ClientId,
+    response: &mut Response,
+    msg: String,
+) {
+    if server.is_checker(client_id) {
+        info!("Checker (id: {}) quit the server: {}", client_id, msg);
+        server.remove_client(client_id);
+        response.add(Bye(msg).send(client_id));
+        response.remove_client(client_id);
+        return;
+    }
+
+    if !server.has_client(client_id) {
+        return;
+    }
+
+    let nick = server.client(client_id).nick.clone();
+    info!(
+        "Client '{}' (id: {}) quit the server: {}",
+        nick, client_id, msg
+    );
 
     if let HwRoomOrServer::Room(mut control) = server.get_room_control(client_id) {
         let room_id = control.room().id;
+        let room_name = control.room().name.clone();
+        info!("Client '{}' left room '{}' (server quit)", nick, room_name);
         let result = control.leave_room();
         let server = control.server();
-        get_room_leave_result(server, server.room(room_id), &msg, result, response);
+        get_room_leave_result_for_client(
+            server,
+            server.room(room_id),
+            client_id,
+            &msg,
+            result,
+            response,
+        );
     }
 
-    let is_checker = server.is_checker(client_id);
     server.remove_client(client_id);
 
-    if !is_checker {
-        response.add(LobbyLeft(nick, msg.clone()).send_all());
-    }
-    response.add(Bye(msg).send_self());
+    response.add(LobbyLeft(nick, msg.clone()).send_all());
+    response.add(Bye(msg).send(client_id));
     response.remove_client(client_id);
+}
+
+pub fn register_flood_event(
+    server: &mut HwServer,
+    anteroom: &mut HwAnteroom,
+    client_id: ClientId,
+    event: FloodEvent,
+    response: &mut Response,
+) {
+    let action = server
+        .client_mut(client_id)
+        .flood_control
+        .register_event(event);
+    match action {
+        FloodAction::None => {}
+        FloodAction::Warn(msg) => response.warn(msg),
+        FloodAction::Bye(msg) => {
+            let nick = server.client(client_id).nick.clone();
+            warn!(
+                "Client '{}' (id: {}) kicked from server for flood: {}",
+                nick, client_id, msg
+            );
+            remove_client_by_id(server, anteroom, client_id, response, msg.to_string())
+        }
+    }
+}
+
+pub fn protocol_cmd_name(message: &HwProtocolMessage) -> &str {
+    use HwProtocolMessage::*;
+    match message {
+        Ping => "PING",
+        Pong => "PONG",
+        Quit(_) => "QUIT",
+        Global(_)
+        | Watch(_)
+        | ToggleServerRegisteredOnly
+        | SuperPower
+        | Help
+        | RestartServerConfirm => "CMD",
+        Info(_) => "INFO",
+        Nick(_, _) => "NICK",
+        Proto(_) => "PROTO",
+        Password(_, _) | LegacyPassword(_) => "PASSWORD",
+        Checker(_, _, _) => "CHECKER",
+        List => "LIST",
+        Chat(_) => "CHAT",
+        CreateRoom(_, _) => "CREATE_ROOM",
+        JoinRoom(_, _) => "JOIN_ROOM",
+        Follow(_) => "FOLLOW",
+        Rnd(_) => "RND",
+        Kick(_) => "KICK",
+        Ban(_, _, _) | RoomBan(_) => "BAN",
+        BanIp(_, _, _) => "BANIP",
+        BanNick(_, _, _) => "BANNICK",
+        BanList => "BANLIST",
+        Unban(_) => "UNBAN",
+        SetServerVar(_) => "SET_SERVER_VAR",
+        GetServerVar => "GET_SERVER_VAR",
+        RestartServer => "RESTART_SERVER",
+        ClearAccountsCache => "CLEAR_ACCOUNTS_CACHE",
+        Stats => "STATS",
+        Part(_) => "PART",
+        Cfg(_) => "CFG",
+        AddTeam(_) => "ADD_TEAM",
+        RemoveTeam(_) => "REMOVE_TEAM",
+        SetHedgehogsNumber(_, _) => "HH_NUM",
+        SetTeamColor(_, _) => "TEAM_COLOR",
+        ToggleReady => "TOGGLE_READY",
+        StartGame => "START_GAME",
+        EngineMessage(_) => "EM",
+        RoundFinished => "ROUNDFINISHED",
+        ToggleRestrictJoin => "TOGGLE_RESTRICT_JOINS",
+        ToggleRestrictTeams => "TOGGLE_RESTRICT_TEAMS",
+        ToggleRegisteredOnly => "TOGGLE_REGISTERED_ONLY",
+        RoomName(_) => "ROOM_NAME",
+        Delegate(_) => "DELEGATE",
+        TeamChat(_) => "TEAMCHAT",
+        MaxTeams(_) => "MAXTEAMS",
+        Fix => "FIX",
+        Unfix => "UNFIX",
+        Greeting(_) => "GREETING",
+        CallVote(_) => "CALLVOTE",
+        Vote(_) | ForceVote(_) => "VOTE",
+        Save(_, _) => "SAVE",
+        Delete(_) => "DELETE",
+        SaveRoom(_) => "SAVEROOM",
+        LoadRoom(_) => "LOADROOM",
+        CheckerReady => "READY",
+        CheckedOk(_) | CheckedFail(_) => "CHECKED",
+        Malformed(lines) => lines.first().map(|s| s.as_str()).unwrap_or(""),
+    }
 }
 
 pub fn get_room_update(
@@ -394,15 +536,23 @@ pub fn get_room_update(
     response: &mut Response,
 ) {
     for protocol in protocols {
-        let update_msg = RoomUpdated(
-            old_name.as_ref().unwrap_or(&room.name).clone(),
-            room.info(master, protocol),
-        );
-        response.add(update_msg.send_all().in_lobby().with_protocol(protocol));
+        let base_old_name = old_name.as_ref().unwrap_or(&room.name);
+        let formatted_old_name = if protocol < 60 && protocol != room.protocol_number {
+            format!(
+                "[v{}] {}",
+                crate::utils::protocol_version_string(room.protocol_number),
+                base_old_name
+            )
+        } else {
+            base_old_name.clone()
+        };
+        let update_msg = RoomUpdated(formatted_old_name, room.info(master, protocol));
+        response.add(update_msg.send_all().with_protocol(protocol));
     }
 }
 
 pub fn get_room_remove(server: &HwServer, room: &HwRoom, response: &mut Response) {
+    info!("Room '{}' removed", room.name);
     for protocol in server.all_client_protocols() {
         response.add(
             RoomRemove(room.get_name(protocol))
@@ -446,16 +596,18 @@ where
 }
 
 pub fn get_active_room_teams(room: &HwRoom, destination: Destination, response: &mut Response) {
-    let current_teams = match room.game_info {
-        Some(ref info) => &info.original_teams,
-        None => &room.teams,
-    };
-
-    get_teams(
-        current_teams.iter().map(|team| &team.info),
-        destination,
-        response,
-    );
+    match room.game_info {
+        Some(ref info) => get_teams(
+            info.original_teams.iter().map(|(_, _, team)| &team.info),
+            destination,
+            response,
+        ),
+        None => get_teams(
+            room.teams.iter().map(|team| &team.info),
+            destination,
+            response,
+        ),
+    }
 }
 
 pub fn get_room_flags(
@@ -490,48 +642,65 @@ pub fn check_vote(
 ) -> bool {
     let error = match &kind {
         VoteType::Kick(nick) => {
-            if server
+            if room.master_id.is_some() {
+                Some((
+                    true,
+                    loc("/callvote kick: This is only allowed in rooms without a room master.")
+                        .to_string(),
+                ))
+            } else if server
                 .find_client(nick)
                 .filter(|c| c.room_id == Some(room.id))
                 .is_some()
             {
                 None
             } else {
-                Some("/callvote kick: No such user!".to_string())
+                Some((true, loc("/callvote kick: No such user!").to_string()))
             }
         }
         VoteType::Map(None) => {
-            let names: Vec<_> = room.saves.keys().cloned().collect();
+            let mut names: Vec<_> = room.saves.keys().cloned().collect();
+            names.sort();
             if names.is_empty() {
-                Some("/callvote map: No maps saved in this room!".to_string())
+                Some((false, loc("/callvote map: No maps available.").to_string()))
             } else {
-                Some(format!("Available maps: {}", names.join(", ")))
+                Some((false, format!("/callvote map: {}", names.join(", "))))
             }
         }
         VoteType::Map(Some(name)) => {
             if room.saves.contains_key(&name[..]) {
                 None
             } else {
-                Some("/callvote map: No such map!".to_string())
+                Some((true, loc("/callvote map: No such map!").to_string()))
             }
         }
         VoteType::Pause => {
             if room.game_info.is_some() {
                 None
             } else {
-                Some("/callvote pause: No game in progress!".to_string())
+                Some((
+                    true,
+                    loc("/callvote pause: No game in progress!").to_string(),
+                ))
             }
         }
         VoteType::NewSeed => None,
         VoteType::HedgehogsPerTeam(number) => match number {
             1..=MAX_HEDGEHOGS_PER_TEAM => None,
-            _ => Some("/callvote hedgehogs: Specify number from 1 to 8.".to_string()),
+            _ => Some((
+                true,
+                loc("/callvote hedgehogs: Specify number from 1 to 8.").to_string(),
+            )),
         },
     };
 
     match error {
         None => true,
-        Some(msg) => {
+        Some((true, msg)) => {
+            response.warn(&msg);
+            false
+        }
+        Some((false, msg)) => {
             response.add(server_chat(msg).send_self());
             false
         }
@@ -545,19 +714,23 @@ pub fn get_vote_data(
 ) {
     match result {
         Ok(VoteResult::Submitted) => {
-            response.add(server_chat("Your vote has been counted.".to_string()).send_self())
+            response.add(server_chat(loc("Your vote has been counted.").to_string()).send_self())
         }
-        Ok(VoteResult::Succeeded(_) | VoteResult::Failed) => response.add(
-            server_chat("Voting closed.".to_string())
-                .send_all()
-                .in_room(room_id),
-        ),
+        Ok(VoteResult::Succeeded(_) | VoteResult::Failed) => {
+            response.add(server_chat(loc("Your vote has been counted.").to_string()).send_self());
+            response.add(
+                server_chat(loc("Voting closed.").to_string())
+                    .send_all()
+                    .in_room(room_id),
+            );
+        }
         Err(VoteError::NoVoting) => {
-            response.add(server_chat("There's no voting going on.".to_string()).send_self())
+            response.warn(loc("There's no voting going on."));
         }
         Err(VoteError::AlreadyVoted) => {
-            response.add(server_chat("You already have voted.".to_string()).send_self())
+            response.warn(loc("You already have voted."));
         }
+        Err(VoteError::NotEntitled) => {}
     }
 }
 
@@ -572,11 +745,18 @@ pub fn handle_vote(
     if let Ok(VoteResult::Succeeded(effect)) = result {
         match effect {
             VoteEffect::Kicked(kicked_id, leave_result) => {
+                let kicked_nick = room_control.server().client(kicked_id).nick.clone();
+                let room_name = room_control.room().name.clone();
+                info!(
+                    "Client '{}' was kicked from room '{}' by vote",
+                    kicked_nick, room_name
+                );
                 response.add(Kicked.send(kicked_id));
-                get_room_leave_result(
+                get_room_leave_result_for_client(
                     room_control.server(),
                     room_control.room(),
-                    "kicked",
+                    kicked_id,
+                    loc("kicked"),
                     leave_result,
                     response,
                 );
@@ -604,7 +784,7 @@ pub fn handle_vote(
             }
             VoteEffect::Pause => {
                 response.add(
-                    server_chat("Pause toggled.".to_string())
+                    server_chat(loc("Pause toggled.").to_string())
                         .send_all()
                         .in_room(room_id),
                 );
@@ -654,10 +834,13 @@ pub fn get_start_game_data(
             );
         }
         Err(StartGameError::NotEnoughClans) => {
-            response.warn("The game can't be started with less than two clans!")
+            response.warn(loc("The game can't be started with less than two clans!"))
         }
-        Err(StartGameError::NotReady) => response.warn("Not all players are ready"),
-        Err(StartGameError::AlreadyInGame) => response.warn("The game is already in progress"),
+        Err(StartGameError::NotReady) => response.warn(loc("Not all players are ready")),
+        Err(StartGameError::AlreadyInGame) => response.warn(loc("The game is already in progress")),
+        Err(StartGameError::PlayersStillInGame) => {
+            response.warn(loc("Some players are still in game!"))
+        }
     }
 }
 
@@ -682,10 +865,17 @@ pub fn get_end_game_result(
     response.extend(
         result
             .left_teams
-            .iter()
-            .filter(|name| room.find_team(|t| t.name == **name).is_some())
-            .map(|name| TeamRemove(name.clone()).send_all().in_room(room.id)),
+            .into_iter()
+            .map(|name| TeamRemove(name).send_all().in_room(room.id)),
     );
+
+    if !result.joined_mid_game_ids.is_empty() {
+        let dest = Destination::ToIds(result.joined_mid_game_ids);
+        get_active_room_config(room, dest.clone(), response);
+        for name in result.mid_game_left_teams {
+            response.add(TeamRemove(name).send_to_destination(dest.clone()));
+        }
+    }
 
     if !result.unreadied_nicks.is_empty() {
         response.add(
@@ -693,6 +883,10 @@ pub fn get_end_game_result(
                 .send_all()
                 .in_room(room_id),
         );
+    }
+
+    if let Some((checker_id, demo_msgs)) = result.checker_replay {
+        response.add(HwServerMessage::Replay(demo_msgs).send(checker_id));
     }
 }
 
@@ -704,7 +898,7 @@ mod tests {
 
     fn reply2string(r: HwServerMessage) -> String {
         match r {
-            ChatMsg { msg: p, .. } => String::from(p),
+            ChatMsg { msg: p, .. } => p,
             _ => panic!("expected a ChatMsg"),
         }
     }

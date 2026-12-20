@@ -36,6 +36,14 @@ var
     cWindowedMaximized : boolean;
     cScreenWidth       : LongInt;
     cScreenHeight      : LongInt;
+    cDrawableWidth     : LongInt;
+    cDrawableHeight    : LongInt;
+    cWindowWidth       : LongInt;
+    cWindowHeight      : LongInt;
+    cDpiScale          : GLfloat;
+    cUserDpiScale      : GLfloat;
+    cMouseScale        : GLfloat;
+    cDpiScaleChanged   : boolean;
     cNewScreenWidth    : LongInt;
     cNewScreenHeight   : LongInt;
     cScreenResizeDelay : LongWord;
@@ -118,6 +126,7 @@ var
     cMineDudPercent : LongWord;
     cTemplateFilter : LongInt;
     cFeatureSize    : LongInt;
+    cPreviewScale   : LongInt;
     cMapGen         : TMapGen;
     cRopePercent    : LongWord;
     cRopeNodeStep   : LongWord;
@@ -194,6 +203,7 @@ var
     cVolumeDownKey  : boolean;
     cMuteToggle     : boolean; // Mute toggle requested
     cHasFocus       : boolean;
+    cWindowHidden   : boolean;
     cInactDelay     : Longword;
 
     bBetweenTurns   : boolean;
@@ -416,7 +426,7 @@ const
             (FileName:        'Lag'; Path: ptGraphics; AltPath: ptNone; Texture: nil; Surface: nil;
             Width:  65; Height: 65; imageWidth: 0; imageHeight: 0; saveSurf: false; critical: true; checkSum: false; priority: tpLowest; getDimensions: false; getImageDimensions: true),// sprLag
             (FileName:      'Arrow'; Path: ptGraphics; AltPath: ptNone; Texture: nil; Surface: nil;
-            Width:  16; Height: 16; imageWidth: 0; imageHeight: 0; saveSurf: false; critical: true; checkSum: false; priority: tpMedium; getDimensions: false; getImageDimensions: true),// sprCursor
+            Width:  24; Height: 24; imageWidth: 0; imageHeight: 0; saveSurf: false; critical: true; checkSum: false; priority: tpMedium; getDimensions: false; getImageDimensions: true),// sprCursor
             (FileName:'BazookaShell'; Path: ptGraphics; AltPath: ptNone; Texture: nil; Surface: nil;
             Width:  16; Height: 16; imageWidth: 0; imageHeight: 0; saveSurf: false; critical: true; checkSum: false; priority: tpMedium; getDimensions: false; getImageDimensions: true),// sprBazookaShell
             (FileName:    'Targetp'; Path: ptGraphics; AltPath: ptNone; Texture: nil; Surface: nil;
@@ -2725,6 +2735,14 @@ begin
     cWindowedMaximized:= false;
     cScreenWidth      := cWindowedWidth;
     cScreenHeight     := cWindowedHeight;
+    cDrawableWidth    := cWindowedWidth;
+    cDrawableHeight   := cWindowedHeight;
+    cWindowWidth      := cWindowedWidth;
+    cWindowHeight     := cWindowedHeight;
+    cDpiScale         := 1.0;
+    cUserDpiScale     := 0.0;
+    cMouseScale       := 1.0;
+    cDpiScaleChanged  := false;
 
     cShowFPS        := false;
     cAltDamage      := false;
@@ -2965,6 +2983,7 @@ begin
     cMineDudPercent     := 0;
     cTemplateFilter     := 0;
     cFeatureSize        := 12;
+    cPreviewScale       := 1;
     cMapGen             := mgRandom;
     cHedgehogTurnTime   := 45000;
     cMinesTime          := 3000;
@@ -3026,6 +3045,7 @@ begin
     cVolumeDownKey  := false;
     cMuteToggle     := false;
     cHasFocus       := true;
+    cWindowHidden   := false;
     cInactDelay     := 100;
     ReadyTimeLeft   := 0;
 

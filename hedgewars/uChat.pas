@@ -31,6 +31,7 @@ procedure CloseChat;
 procedure RestoreChat;
 procedure AddChatString(s: shortstring);
 procedure DrawChat;
+function  GetChatBottom: LongInt;
 procedure KeyPressChat(keysym: TSDL_Keysym);
 procedure SendHogSpeech(s: shortstring);
 procedure CopyToClipboard(var newContent: shortstring);
@@ -100,8 +101,9 @@ const
 
 const PaddingFactor = 0.125; // relative to font size in pixels
 
-var Padding, ClHeight: integer;
-    LastChatScaleValue, LastUIScaleValue: real;
+var Padding, ClHeight, PhysPadding, PhysClHeight: integer;
+    ChatBottom: LongInt;
+    LastChatScaleValue, LastUIScaleValue, LastDpiScale: real;
     SkipNextInput: boolean;
 
 procedure UpdateInputLinePrefix(); forward;
@@ -125,22 +127,24 @@ begin
 end;
 
 procedure AdjustToUIScale();
-var fntSize, fntSizePx: integer;
+var fntSize, physFntSize, fntSizePx: integer;
 begin
     // don't do anything if no change
-    if (ChatScaleValue = LastChatScaleValue) and (UIScaleValue = LastUIScaleValue) then
+    if (ChatScaleValue = LastChatScaleValue) and (UIScaleValue = LastUIScaleValue) and (cDpiScale = LastDpiScale) then
         exit;
 
     LastChatScaleValue:= ChatScaleValue;
     LastUIScaleValue:= UIScaleValue;
+    LastDpiScale:= cDpiScale;
 
     fntSize:= max(1, round(UIScaleValue * ChatScaleValue * cBaseChatFontHeight));
+    physFntSize:= max(1, round(UIScaleValue * ChatScaleValue * cBaseChatFontHeight * cDpiScale));
 
-    if Fontz[fntChat].Height <> fntSize then
+    if Fontz[fntChat].Height <> physFntSize then
         begin
         // adjust associated heights
-        Fontz[fntChat].Height:= fntSize;
-        {$IFNDEF MOBILE}Fontz[CJKfntChat].Height:= fntSize;{$ENDIF}
+        Fontz[fntChat].Height:= physFntSize;
+        {$IFNDEF MOBILE}Fontz[CJKfntChat].Height:= physFntSize;{$ENDIF}
         // reload if initialized already
         if Fontz[fntChat].Handle <> nil then
             LoadFont(fntChat);
@@ -150,11 +154,13 @@ begin
         {$ENDIF}
         end;
 
-    // adjust line height etc.
+    // adjust line height etc. in logical coordinates
     fntSizePx:= round(cFontPxToPtRatio * fntSize);
     Padding:= max(1, round(PaddingFactor * fntSizePx));
-
     ClHeight:= 2 * Padding + fntSizePx;
+
+    PhysPadding:= max(1, round(Padding * cDpiScale));
+    PhysClHeight:= max(1, round(ClHeight * cDpiScale));
 
     // clear cache of already rendered lines
     ReloadLines();
@@ -167,7 +173,7 @@ var fntSize: integer;
 begin
 if pxprecise then
     begin
-    fntSize:= Fontz[fntChat].Height;
+    fntSize:= max(1, round(Fontz[fntChat].Height / cDpiScale));
     inc(fntSize);
     ChatScaleValue:= 1.0 * fntSize / cBaseChatFontHeight;
     end
@@ -183,7 +189,7 @@ var fntSize: integer;
 begin
 if pxprecise then
     begin
-    fntSize:= Fontz[fntChat].Height;
+    fntSize:= max(1, round(Fontz[fntChat].Height / cDpiScale));
     dec(fntSize);
     ChatScaleValue:= 1.0 * fntSize / cBaseChatFontHeight;
     end
@@ -226,7 +232,7 @@ begin
     str[0]:= char(cursorPos);
     // get render size of text
     TTF_SizeUTF8(Fontz[font].Handle, Str2PChar(str), @coff, nil);
-    cursorX:= Padding + coff;
+    cursorX:= Padding + round(coff / cDpiScale);
 
     // calculate selection width on screen
     if selectedPos >= 0 then
@@ -236,7 +242,7 @@ begin
         // SetLength(str, selectedPos); // makes pas2c unhappy
         str[0]:= char(selectedPos);
         TTF_SizeUTF8(Fontz[font].Handle, Str2PChar(str), @soff, nil);
-        selectionDx:= soff - coff;
+        selectionDx:= round((soff - coff) / cDpiScale);
         end
     else
         selectionDx:= 0;
@@ -258,6 +264,7 @@ var strSurface, tmpSurface,
     resSurface: PSDL_Surface;
     dstrect   : TSDL_Rect; // destination rectangle for blitting
     font      : THWFont;
+    physW     : LongInt;
 const
     shadowint  = $80 shl AShift;
 begin
@@ -267,21 +274,23 @@ FreeAndNilTexture(cl.Tex);
 font:= GetChatFont(str);
 
 // get render size of text
-TTF_SizeUTF8(Fontz[font].Handle, Str2PChar(str), @cl.Width, nil);
+physW:= 0;
+TTF_SizeUTF8(Fontz[font].Handle, Str2PChar(str), @physW, nil);
 
 // calculate and save size
-cl.Width := cl.Width  + 2 * Padding;
+physW:= physW + 2 * PhysPadding;
+cl.Width:= max(1, round(physW / cDpiScale));
 
 // create surface to draw on
 resSurface:= SDL_CreateRGBSurface(
-                0, toPowerOf2(cl.Width), toPowerOf2(ClHeight),
+                0, toPowerOf2(physW), toPowerOf2(PhysClHeight),
                 32, RMask, GMask, BMask, AMask);
 
 // define area we want to draw in
 dstrect.x:= 0;
 dstrect.y:= 0;
-dstrect.w:= cl.Width;
-dstrect.h:= ClHeight;
+dstrect.w:= physW;
+dstrect.h:= PhysClHeight;
 
 // draw background
 SDL_FillRect(resSurface, @dstrect, shadowint);
@@ -293,10 +302,10 @@ strSurface:= TTF_RenderUTF8_Blended(Fontz[font].Handle, Str2PChar(str), cl.color
 if strSurface <> nil then tmpSurface:= SDL_ConvertSurface(strSurface, resSurface^.format, 0);
 SDL_FreeSurface(strSurface);
 //SDL_UpperBlit(strSurface, nil, resSurface, @dstrect);
-if tmpSurface <> nil then copyToXY(tmpSurface, resSurface, Padding, Padding);
+if tmpSurface <> nil then copyToXY(tmpSurface, resSurface, PhysPadding, PhysPadding);
 SDL_FreeSurface(tmpSurface);
 
-cl.Tex:= Surface2Tex(resSurface, false);
+cl.Tex:= Surface2TexScaled(resSurface, false, cDpiScale);
 
 SDL_FreeSurface(resSurface)
 end;
@@ -383,8 +392,13 @@ else
 FreeAndNilTexture(InputLinePrefix.Tex);
 end;
 
+function GetChatBottom: LongInt;
+begin
+    GetChatBottom:= ChatBottom;
+end;
+
 procedure DrawChat;
-var i, t, left, top, cnt: LongInt;
+var i, t, left, top, startTop, cnt: LongInt;
     selRect: TSDL_Rect;
     c: char;
 begin
@@ -408,10 +422,13 @@ if top > cScreenHeight - ClHeight - 60 then
     top:= cScreenHeight - ClHeight - 60;
     top:= i + top - (top mod ClHeight);
     end;
+startTop:= top;
+ChatBottom:= 0;
 
 // draw chat input line first and under all other lines
 if isInChatMode and (InputStr.Tex <> nil) then
     begin
+    ChatBottom:= startTop + ClHeight;
 
     if InputLinePrefix.Tex = nil then
         RenderChatLineTex(InputLinePrefix, InputLinePrefix.s);
@@ -514,6 +531,8 @@ if ((not ChatHidden) or showAll) and (UIDisplay <> uiNone) then
         end;
 
     visibleCount:= cnt;
+    if (cnt > 0) and (ChatBottom < startTop) then
+        ChatBottom:= startTop;
     end;
 end;
 
@@ -1405,6 +1424,7 @@ begin
     localLastStr:= 0;
     history:= 0;
     visibleCount:= 0;
+    ChatBottom:= 0;
     showAll:= false;
     ChatReady:= false;
     missedCount:= 0;
@@ -1414,6 +1434,7 @@ begin
 
     LastChatScaleValue:= 0;
     LastUIScaleValue:= 0;
+    LastDpiScale:= 0;
     SkipNextInput:= false;
 
     InputLinePrefix.Tex:= nil;

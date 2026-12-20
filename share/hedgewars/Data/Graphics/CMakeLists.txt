@@ -6,8 +6,7 @@ add_subdirectory(Hedgehog)
 add_subdirectory(SuddenDeath)
 add_subdirectory(Missions)
 
-file(GLOB BaseSprites *.png)
-list(REMOVE_ITEM BaseSprites *@2x.png)
+file(GLOB BaseSprites CONFIGURE_DEPENDS *.png)
 
 install(FILES
     ${BaseSprites}

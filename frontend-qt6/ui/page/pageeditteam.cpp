@@ -27,6 +27,7 @@
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QRegularExpressionValidator>
 #include <QStandardItemModel>
@@ -389,19 +390,36 @@ void PageEditTeam::lazyLoad() {
   list = dataMgr.entryList(QStringLiteral("Graphics/Flags"), QDir::Files,
                            QStringList("*.png"));
 
-  // skip cpu and hedgewars flags
-  int idx = list.indexOf("cpu.png");
-  if (idx >= 0) list.removeAt(idx);
-  idx = list.indexOf("cpu_plain.png");
-  if (idx >= 0) list.removeAt(idx);
-  idx = list.indexOf("hedgewars.png");
-  if (idx >= 0) list.removeAt(idx);
+  // skip cpu, hedgewars, and @2x HiDPI variant files
+  list.removeIf([](const QString& f) {
+    return f == QLatin1String("cpu.png") ||
+           f == QLatin1String("cpu_plain.png") ||
+           f == QLatin1String("hedgewars.png") ||
+           f.endsWith(QLatin1String("@2x.png"));
+  });
+
+  auto loadFlagIcon = [](const QString& flagName) -> QIcon {
+    auto& pfs = PhysFsManager::instance();
+    QIcon icon;
+    QPixmap pix1x =
+        pfs.readPixmap(QStringLiteral("/Graphics/Flags/") + flagName +
+                       QStringLiteral(".png"));
+    if (!pix1x.isNull()) icon.addPixmap(pix1x.copy(0, 0, 22, 15));
+    QString hiDpiPath = QStringLiteral("/Graphics/Flags/") + flagName +
+                        QStringLiteral("@2x.png");
+    if (pfs.exists(hiDpiPath)) {
+      QPixmap pix2x = pfs.readPixmap(hiDpiPath);
+      if (!pix2x.isNull()) {
+        pix2x.setDevicePixelRatio(2.0);
+        icon.addPixmap(pix2x);
+      }
+    }
+    return icon;
+  };
 
   // add the default flag
-  QPixmap hwFlag = PhysFsManager::instance().readPixmap(
-      QStringLiteral("/Graphics/Flags/hedgewars.png"));
-  CBFlag->addItem(QIcon(hwFlag.copy(0, 0, 22, 15)), QStringLiteral("Hedgewars"),
-                  "hedgewars");
+  CBFlag->addItem(loadFlagIcon(QStringLiteral("hedgewars")),
+                  QStringLiteral("Hedgewars"), "hedgewars");
 
   // add seperator after
   CBFlag->insertSeparator(1);
@@ -410,10 +428,8 @@ void PageEditTeam::lazyLoad() {
 
   // add all country flags
   for (auto&& file : list) {
-    QIcon icon = PhysFsManager::instance().readIcon(
-        QStringLiteral("/Graphics/Flags/") + file);
-
     QString flag = QString(file).remove(pngSuffix);
+    QIcon icon = loadFlagIcon(flag);
 
     bool isCountryFlag = !file.startsWith(QLatin1String("cm_"));
 
@@ -481,9 +497,9 @@ void PageEditTeam::testSound() {
                                       << QStringLiteral("Firstblood.ogg"));
 
   if (!list.isEmpty())
-    SDLInteraction::instance().playSoundFile(QStringLiteral("/") + voiceDir +
-                                             QStringLiteral("/") +
-                                             list[rand() % list.size()]);
+    SDLInteraction::instance().playSoundFile(
+        QStringLiteral("/") + voiceDir + QStringLiteral("/") +
+        list[QRandomGenerator::global()->bounded(list.size())]);
 }
 
 void PageEditTeam::createTeam(const QString& name, const QString& playerHash) {

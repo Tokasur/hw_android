@@ -29,6 +29,7 @@ procedure freeModule;
 procedure LoadFonts();
 procedure StoreLoad(reload: boolean);
 procedure StoreRelease(reload: boolean);
+procedure ReloadDpiResources();
 procedure RenderHealth(var Hedgehog: THedgehog);
 function makeHealthBarTexture(w, h, Color: Longword): PTexture;
 procedure AddProgress;
@@ -40,6 +41,8 @@ function  LoadImage(const filename: shortstring; imageFlags: LongInt): PSDL_Surf
 function  LoadDataImage(const path: TPathType; const filename: shortstring; imageFlags: LongInt): PSDL_Surface;
 // like LoadDataImage but uses altPath as fallback-path if file not found/loadable in path
 function  LoadDataImageAltPath(const path, altPath: TPathType; const filename: shortstring; imageFlags: LongInt): PSDL_Surface;
+// like LoadDataImageAltPath, trying @2x variant first when HiDPI scaling is active
+function  LoadDataImageHiDpi(const path, altPath: TPathType; const filename: shortstring; imageFlags: LongInt; allowHiDpi: boolean; var loadedScale: Byte): PSDL_Surface;
 // like LoadDataImage but uses altFile as fallback-filename if file cannot be loaded
 function  LoadDataImageAltFile(const path: TPathType; const filename, altFile: shortstring; imageFlags: LongInt): PSDL_Surface;
 
@@ -51,6 +54,7 @@ procedure LoadDefaultClanColors(s: shortstring);
 procedure InitZoom(zoom: real);
 
 procedure SetupOpenGL;
+procedure UpdateScreenSizeFromWindow;
 function  RenderHelpWindow(caption, subcaption, description, extra: ansistring; extracolor: LongInt; iconsurf: PSDL_Surface; iconrect: PSDL_Rect): PTexture;
 procedure RenderWeaponTooltip(atype: TAmmoType);
 procedure ShowWeaponTooltip(x, y: LongInt);
@@ -79,6 +83,7 @@ var
 
     prevHat: shortstring;
     tmpHatSurf: PSDL_Surface;
+    SpriteScale: array[TSprite] of Byte;
 
 const
     cHHFileName = 'Hedgehog';
@@ -101,17 +106,19 @@ begin
 end;
 
 function WriteInRect(Surface: PSDL_Surface; X, Y: LongInt; Color: LongWord; Font: THWFont; s: PChar): TSDL_Rect;
-var w, h: LongInt;
+var w, h, border, pad: LongInt;
     tmpsurf: PSDL_Surface;
     clr: TSDL_Color;
     finalRect: TSDL_Rect;
 begin
 w:= 0; h:= 0; // avoid compiler hints
+border:= max(2, round(cFontBorder * cDpiScale));
+pad:= max(1, round(2 * cDpiScale));
 TTF_SizeUTF8(Fontz[Font].Handle, s, @w, @h);
-finalRect.x:= X + cFontBorder + 2;
-finalRect.y:= Y + cFontBorder;
-finalRect.w:= w + cFontBorder * 2 + 4;
-finalRect.h:= h + cFontBorder * 2;
+finalRect.x:= X + border + pad;
+finalRect.y:= Y + border;
+finalRect.w:= w + border * 2 + pad * 2;
+finalRect.h:= h + border * 2;
 clr.r:= Color shr 16;
 clr.g:= (Color shr 8) and $FF;
 clr.b:= Color and $FF;
@@ -126,8 +133,8 @@ begin
     SDL_FreeSurface(tmpsurf);
     finalRect.x:= X;
     finalRect.y:= Y;
-    finalRect.w:= w + cFontBorder * 2 + 4;
-    finalRect.h:= h + cFontBorder * 2;
+    finalRect.w:= w + border * 2 + pad * 2;
+    finalRect.h:= h + border * 2;
 end;
 
 WriteInRect:= finalRect
@@ -135,10 +142,12 @@ end;
 
 procedure MakeCrossHairs;
 var tmpsurf: PSDL_Surface;
+    sprScale: Byte;
 begin
-    tmpsurf:= LoadDataImage(ptGraphics, cCHFileName, ifAlpha or ifCritical);
+    sprScale:= 1;
+    tmpsurf:= LoadDataImageHiDpi(ptGraphics, ptNone, cCHFileName, ifAlpha or ifCritical, true, sprScale);
 
-    CrosshairTexture:= Surface2Tex(tmpsurf, false);
+    CrosshairTexture:= Surface2TexScaled(tmpsurf, false, sprScale);
 
     SDL_FreeSurface(tmpsurf)
 end;
@@ -147,38 +156,46 @@ function makeHealthBarTexture(w, h, Color: Longword): PTexture;
 var
     rr: TSDL_Rect;
     texsurf: PSDL_Surface;
+    sw, sh, border: LongInt;
 begin
+    border:= max(2, round(cFontBorder * cDpiScale));
+    sw:= max(border * 2 + 2, round(w * cDpiScale));
+    sh:= max(border * 2 + 2, round(h * cDpiScale));
     rr.x:= 0;
     rr.y:= 0;
-    rr.w:= w;
-    rr.h:= h;
+    rr.w:= sw;
+    rr.h:= sh;
 
-    texsurf:= SDL_CreateRGBSurface(SDL_SWSURFACE, w, h, 32, RMask, GMask, BMask, AMask);
+    texsurf:= SDL_CreateRGBSurface(SDL_SWSURFACE, sw, sh, 32, RMask, GMask, BMask, AMask);
     if not checkFails(texsurf <> nil, errmsgCreateSurface, true) then
         checkFails(SDL_SetColorKey(texsurf, SDL_TRUE, 0) = 0, errmsgTransparentSet, true);
 
     if not allOK then exit(nil);
 
-    DrawRoundRect(@rr, cWhiteColor, cNearBlackColor, texsurf, true);
+    DrawRoundRectScaled(@rr, cWhiteColor, cNearBlackColor, texsurf, true, border);
 
-    rr.x:= 2;
-    rr.y:= 2;
-    rr.w:= w - 4;
-    rr.h:= h - 4;
+    rr.x:= border;
+    rr.y:= border;
+    rr.w:= sw - border * 2;
+    rr.h:= sh - border * 2;
 
-    DrawRoundRect(@rr, Color, Color, texsurf, false);
-    makeHealthBarTexture:= Surface2Tex(texsurf, false);
+    DrawRoundRectScaled(@rr, Color, Color, texsurf, false, border);
+    makeHealthBarTexture:= Surface2TexScaled(texsurf, true, cDpiScale);
     SDL_FreeSurface(texsurf);
 end;
 
 procedure WriteNames(Font: THWFont);
 var t: LongInt;
     i, maxLevel: LongInt;
-    r: TSDL_Rect;
+    r, cr: TSDL_Rect;
     drY: LongInt;
     texsurf, flagsurf, iconsurf: PSDL_Surface;
     foundBot: boolean;
     year, month, md : word;
+    flagScale: Byte;
+    flagTexScale: GLfloat;
+    flagSurfSize, flagBoxW, flagBoxH, flagW, flagH, flagBorder, cornerSize: LongInt;
+    cornerColor: LongWord;
 begin
 if cOnlyStats then exit;
 r.x:= 0;
@@ -194,27 +211,15 @@ md:= 0;
 for t:= 0 to Pred(TeamsCount) do
     with TeamsArray[t]^ do
         begin
+        FreeAndNilTexture(NameTagTex);
         if ExtDriven then
              NameTagTex:= RenderStringTexLim(ansistring(TeamName), Clan^.Color, Font, cTeamHealthWidth)
         else NameTagTex:= RenderStringTex(ansistring(TeamName), Clan^.Color, Font);
+        FreeAndNilTexture(OwnerTex);
         if length(Owner) > 0 then
             if ExtDriven then
                  OwnerTex:= RenderStringTexLim(ansistring(Owner), Clan^.Color, Font, cTeamHealthWidth)
             else OwnerTex:= RenderStringTex(ansistring(Owner), Clan^.Color, Font);
-
-        r.x:= 0;
-        r.y:= 0;
-        r.w:= 32;
-        r.h:= 32;
-        texsurf:= SDL_CreateRGBSurface(SDL_SWSURFACE, r.w, r.h, 32, RMask, GMask, BMask, AMask);
-        if not checkFails(texsurf <> nil, errmsgCreateSurface, true) then
-            checkFails(SDL_SetColorKey(texsurf, SDL_TRUE, 0) = 0, errmsgTransparentSet, true);
-        if not allOK then exit;
-
-        r.w:= 26;
-        r.h:= 19;
-
-        DrawRoundRect(@r, cWhiteColor, cNearBlackColor, texsurf, true);
 
         // overwrite flag for cpu teams and keep players from using it
         foundBot:= false;
@@ -240,44 +245,100 @@ for t:= 0 to Pred(TeamsCount) do
         else if (Flag = 'cpu') or (Flag = 'cpu_plain') then
                 Flag:= 'hedgewars';
 
-        flagsurf:= LoadDataImageAltFile(ptFlags, Flag, 'hedgewars', ifNone);
+        flagScale:= 1;
+        flagsurf:= LoadDataImageHiDpi(ptFlags, ptNone, Flag, ifNone, true, flagScale);
+        if (flagsurf = nil) and (Flag <> 'hedgewars') then
+            flagsurf:= LoadDataImageHiDpi(ptFlags, ptNone, 'hedgewars', ifNone, true, flagScale);
+
+        if cDpiScale > flagScale then
+            flagTexScale:= cDpiScale
+        else
+            flagTexScale:= flagScale;
+
+        flagBorder:= max(2, round(cFontBorder * flagTexScale));
+        flagSurfSize:= max(32, round(32 * flagTexScale));
+        flagBoxW:= max(26, round(26 * flagTexScale));
+        flagBoxH:= max(19, round(19 * flagTexScale));
+        flagW:= flagBoxW - flagBorder * 2;
+        flagH:= flagBoxH - flagBorder * 2;
+
+        texsurf:= SDL_CreateRGBSurface(SDL_SWSURFACE, flagSurfSize, flagSurfSize, 32, RMask, GMask, BMask, AMask);
+        if not checkFails(texsurf <> nil, errmsgCreateSurface, true) then
+            checkFails(SDL_SetColorKey(texsurf, SDL_TRUE, 0) = 0, errmsgTransparentSet, true);
+        if not allOK then exit;
+
+        r.x:= 0;
+        r.y:= 0;
+        r.w:= flagBoxW;
+        r.h:= flagBoxH;
+        DrawRoundRectScaled(@r, cWhiteColor, cNearBlackColor, texsurf, true, flagBorder);
+
         if not checkFails(flagsurf <> nil, 'Failed to load flag "' + Flag + '" as well as the default flag', true) then
         begin
+            copyToXYScaled(flagsurf, texsurf, flagBorder, flagBorder, flagW, flagH);
             case maxLevel of
-                1: copyToXY(SpritesData[sprBotlevels].Surface, flagsurf, 0, 0);
-                2: copyToXYFromRect(SpritesData[sprBotlevels].Surface, flagsurf, 5, 2, 17, 13, 5, 2);
-                3: copyToXYFromRect(SpritesData[sprBotlevels].Surface, flagsurf, 9, 5, 13, 10, 9, 5);
-                4: copyToXYFromRect(SpritesData[sprBotlevels].Surface, flagsurf, 13, 9, 9, 6, 13, 9);
-                5: copyToXYFromRect(SpritesData[sprBotlevels].Surface, flagsurf, 17, 11, 5, 4, 17, 11)
+                1: copyToXYFromRectScaled(SpritesData[sprBotlevels].Surface, texsurf,
+                        0, 0, SpritesData[sprBotlevels].Surface^.w, SpritesData[sprBotlevels].Surface^.h,
+                        flagBorder, flagBorder, flagW, flagH);
+                2: copyToXYFromRectScaled(SpritesData[sprBotlevels].Surface, texsurf,
+                        5, 2, 17, 13,
+                        flagBorder + round(5 * flagTexScale), flagBorder + round(2 * flagTexScale),
+                        round(17 * flagTexScale), round(13 * flagTexScale));
+                3: copyToXYFromRectScaled(SpritesData[sprBotlevels].Surface, texsurf,
+                        9, 5, 13, 10,
+                        flagBorder + round(9 * flagTexScale), flagBorder + round(5 * flagTexScale),
+                        round(13 * flagTexScale), round(10 * flagTexScale));
+                4: copyToXYFromRectScaled(SpritesData[sprBotlevels].Surface, texsurf,
+                        13, 9, 9, 6,
+                        flagBorder + round(13 * flagTexScale), flagBorder + round(9 * flagTexScale),
+                        round(9 * flagTexScale), round(6 * flagTexScale));
+                5: copyToXYFromRectScaled(SpritesData[sprBotlevels].Surface, texsurf,
+                        17, 11, 5, 4,
+                        flagBorder + round(17 * flagTexScale), flagBorder + round(11 * flagTexScale),
+                        round(5 * flagTexScale), round(4 * flagTexScale));
                 end;
 
-            copyToXY(flagsurf, texsurf, 2, 2);
             SDL_FreeSurface(flagsurf);
             flagsurf:= nil;
         end;
 
-        // restore black border pixels inside the flag
-        PLongwordArray(texsurf^.pixels)^[32 * 2 +  2]:= cNearBlackColor;
-        PLongwordArray(texsurf^.pixels)^[32 * 2 + 23]:= cNearBlackColor;
-        PLongwordArray(texsurf^.pixels)^[32 * 16 +  2]:= cNearBlackColor;
-        PLongwordArray(texsurf^.pixels)^[32 * 16 + 23]:= cNearBlackColor;
+        // restore black border pixels inside the rounded corners of the flag
+        cornerSize:= max(1, flagBorder div 2);
+        cornerColor:= SDL_MapRGB(texsurf^.format, cNearBlackColor shr 16, cNearBlackColor shr 8, cNearBlackColor and $FF);
+        cr.w:= cornerSize;
+        cr.h:= cornerSize;
+        cr.x:= flagBorder;
+        cr.y:= flagBorder;
+        SDL_FillRect(texsurf, @cr, cornerColor);
+        cr.x:= flagBorder + flagW - cornerSize;
+        cr.y:= flagBorder;
+        SDL_FillRect(texsurf, @cr, cornerColor);
+        cr.x:= flagBorder;
+        cr.y:= flagBorder + flagH - cornerSize;
+        SDL_FillRect(texsurf, @cr, cornerColor);
+        cr.x:= flagBorder + flagW - cornerSize;
+        cr.y:= flagBorder + flagH - cornerSize;
+        SDL_FillRect(texsurf, @cr, cornerColor);
 
-
-        FlagTex:= Surface2Tex(texsurf, false);
+        FreeAndNilTexture(FlagTex);
+        FlagTex:= Surface2TexScaled(texsurf, true, flagTexScale);
         SDL_FreeSurface(texsurf);
         texsurf:= nil;
 
         if not allOK then exit;
 
+        FreeAndNilTexture(AIKillsTex);
         AIKillsTex := RenderStringTex(ansistring(inttostr(stats.AIKills)), Clan^.Color, fnt16);
+        FreeAndNilTexture(LuaTeamValueTex);
         LuaTeamValueTex := RenderStringTex(LuaTeamValue, Clan^.Color, fnt16);
 
-        dec(drY, r.h + 2);
+        dec(drY, 19 + 2);
         DrawHealthY:= drY;
         for i:= 0 to cMaxHHIndex do
             with Hedgehogs[i] do
                 if Gear <> nil then
                     begin
+                    FreeAndNilTexture(NameTagTex);
                     if ExtDriven then
                          NameTagTex:= RenderStringTexLim(ansistring(Name), Clan^.Color, fnt16, cTeamHealthWidth)
                     else NameTagTex:= RenderStringTex(ansistring(Name), Clan^.Color, fnt16);
@@ -312,16 +373,18 @@ for t:= 0 to Pred(TeamsCount) do
 
     freeTmpHatSurf();
 
-    MissionIcons:= LoadDataImage(ptGraphics, 'missions', ifCritical);
-    iconsurf:= SDL_CreateRGBSurface(SDL_SWSURFACE, 28, 28, 32, RMask, GMask, BMask, AMask);
+    if MissionIcons = nil then
+        MissionIcons:= LoadDataImage(ptGraphics, 'missions', ifCritical);
+    r.w:= max(8, round(28 * cDpiScale));
+    r.h:= r.w;
+    iconsurf:= SDL_CreateRGBSurface(SDL_SWSURFACE, r.w, r.h, 32, RMask, GMask, BMask, AMask);
     if iconsurf <> nil then
         begin
         r.x:= 0;
         r.y:= 0;
-        r.w:= 28;
-        r.h:= 28;
-        DrawRoundRect(@r, cWhiteColor, cNearBlackColor, iconsurf, true);
-        ropeIconTex:= Surface2Tex(iconsurf, false);
+        DrawRoundRectScaled(@r, cWhiteColor, cNearBlackColor, iconsurf, true, max(2, round(cFontBorder * cDpiScale)));
+        FreeAndNilTexture(ropeIconTex);
+        ropeIconTex:= Surface2TexScaled(iconsurf, false, cDpiScale);
         SDL_FreeSurface(iconsurf);
         iconsurf:= nil;
         end;
@@ -329,8 +392,12 @@ for t:= 0 to Pred(TeamsCount) do
 
 for t:= 0 to Pred(ClansCount) do
     with ClansArray[t]^ do
+        begin
+        FreeAndNilTexture(HealthTex);
         HealthTex:= makeHealthBarTexture(cTeamHealthWidth + 5, cTeamHealthHeight, Color);
+        end;
 
+FreeAndNilTexture(GenericHealthTexture);
 GenericHealthTexture:= makeHealthBarTexture(cTeamHealthWidth + 5, cTeamHealthHeight, cWhiteColor)
 end;
 
@@ -374,6 +441,8 @@ begin
             TTF_CloseFont(Handle);
             Handle:= nil;
             end;
+        if (font <> fntChat) {$IFNDEF MOBILE}and (font <> CJKfntChat){$ENDIF} then
+            Height:= max(1, round(FontzInit[font].Height * cDpiScale));
         s:= cPathz[ptFonts] + '/' + Name;
         WriteToConsole(msgLoading + s + ' (' + inttostr(Height) + 'pt)... ');
         Handle:= TTF_OpenFontRW(rwopsOpenRead(s), true, Height);
@@ -400,6 +469,7 @@ var ii: TSprite;
     ai: TAmmoType;
     tmpsurf, tmpoverlay: PSDL_Surface;
     i, imflags: LongInt;
+    sprScale: Byte;
     keyConfirm, keyQuit: shortstring;
 begin
 AddFileLog('StoreLoad()');
@@ -434,7 +504,10 @@ for ii:= Low(TSprite) to High(TSprite) do
             then
             begin
             if reload then
-                tmpsurf:= Surface
+                begin
+                tmpsurf:= Surface;
+                sprScale:= SpriteScale[ii];
+                end
             else
                 begin
                 imflags := (ifAlpha or ifColorKey);
@@ -443,35 +516,37 @@ for ii:= Low(TSprite) to High(TSprite) do
                 if critical then 
                     imflags := (imflags or ifCritical);
 
-                // load the image
+                // load the image (never load @2x for checksummed or CPU-retained surfaces)
+                sprScale:= 1;
                 if checkSum then
                     tmpsurf := LoadDataImageAltPath(Path, AltPath, FileName, imflags or ifDigestAlpha)
                 else
-                    tmpsurf := LoadDataImageAltPath(Path, AltPath, FileName, imflags);
+                    tmpsurf := LoadDataImageHiDpi(Path, AltPath, FileName, imflags, (not saveSurf), sprScale);
+                SpriteScale[ii]:= sprScale;
                 end;
 
             if tmpsurf <> nil then
                 begin
                 if getImageDimensions then
                     begin
-                    imageWidth:= tmpsurf^.w;
-                    imageHeight:= tmpsurf^.h
+                    imageWidth:= tmpsurf^.w div sprScale;
+                    imageHeight:= tmpsurf^.h div sprScale
                     end;
                 if getDimensions then
                     if Height = -1 then //BlueWater
                         begin
-                        Width:= tmpsurf^.w;
-                        Height:= tmpsurf^.h div watFrames;
+                        Width:= tmpsurf^.w div sprScale;
+                        Height:= (tmpsurf^.h div sprScale) div watFrames;
                         end
                     else if Height = -2 then //SDWater
                         begin
-                        Width:= tmpsurf^.w;
-                        Height:= tmpsurf^.h div watSDFrames;
+                        Width:= tmpsurf^.w div sprScale;
+                        Height:= (tmpsurf^.h div sprScale) div watSDFrames;
                         end
                     else
                         begin
-                        Width:= tmpsurf^.w;
-                        Height:= tmpsurf^.h
+                        Width:= tmpsurf^.w div sprScale;
+                        Height:= tmpsurf^.h div sprScale
                         end;
                 if (ii in [sprAMAmmos, sprAMAmmosBW]) then
                     begin
@@ -502,15 +577,21 @@ for ii:= Low(TSprite) to High(TSprite) do
                     end;
                 if (ii in [sprSky, sprSkyL, sprSkyR, sprHorizont, sprHorizontL, sprHorizontR]) then
                     begin
-                    Texture:= Surface2Tex(tmpsurf, true);
+                    Texture:= Surface2TexScaled(tmpsurf, true, sprScale);
                     Texture^.Scale:= 2
+                    end
+                else if (ii in [sprWater, sprSDWater]) then
+                    begin
+                    Texture:= Surface2TexScaled(tmpsurf, false, sprScale);
+                    // HACK: We should include some sprite attribute to define the texture wrap directions
+                    if ((cReducedQuality and (rq2DWater or rqClampLess)) = 0) then
+                        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
                     end
                 else
                     begin
-                    Texture:= Surface2Tex(tmpsurf, false);
-                    // HACK: We should include some sprite attribute to define the texture wrap directions
-                    if ((ii = sprWater) or (ii = sprSDWater)) and ((cReducedQuality and (rq2DWater or rqClampLess)) = 0) then
-                        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+                    // Wind bars scroll across their texture width; clamp all other sprites
+                    // to avoid bilinear wrap-around seams when upscaled (e.g. HiDPI or zoom).
+                    Texture:= Surface2TexScaled(tmpsurf, not (ii in [sprWindL, sprWindR]), sprScale);
                     end;
                 glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_PRIORITY, priority);
 // This should maybe be flagged. It wastes quite a bit of memory.
@@ -537,18 +618,23 @@ if (not cOnlyStats) and allOK then
     if not reload then
         AddProgress;
 
-    tmpsurf:= LoadDataImage(ptGraphics, cHHFileName, ifAlpha or ifCritical or ifColorKey);
+    sprScale:= 1;
+    tmpsurf:= LoadDataImageHiDpi(ptGraphics, ptNone, cHHFileName, ifAlpha or ifCritical or ifColorKey, true, sprScale);
 
-    HHTexture:= Surface2Tex(tmpsurf, false);
+    HHTexture:= Surface2TexScaled(tmpsurf, false, sprScale);
     SDL_FreeSurface(tmpsurf);
 
     InitHealth;
 
+    FreeAndNilTexture(PauseTexture);
     PauseTexture:= RenderStringTex(trmsg[sidPaused], cCentralMessageColor, fntBig);
+    FreeAndNilTexture(AFKTexture);
     AFKTexture:= RenderStringTex(trmsg[sidAFK], cCentralMessageColor, fntBig);
     keyConfirm:= KeyBindToName('confirm');
     keyQuit:= KeyBindToName('quit');
+    FreeAndNilTexture(ConfirmTexture);
     ConfirmTexture:= RenderStringTex(FormatA(trmsg[sidConfirm], ansistring(keyConfirm), ansistring(keyQuit)), cCentralMessageColor, fntBig);
+    FreeAndNilTexture(SyncTexture);
     SyncTexture:= RenderStringTex(trmsg[sidSync], cCentralMessageColor, fntBig);
 
     if not reload then
@@ -563,7 +649,7 @@ if (not cOnlyStats) and allOK then
             if checkFails(tmpsurf <> nil,'Name-texture creation for ammo type #' + intToStr(ord(ai)) + ' failed!',true) then exit;
             tmpsurf:= doSurfaceConversion(tmpsurf);
             FreeAndNilTexture(NameTex);
-            NameTex:= Surface2Tex(tmpsurf, false);
+            NameTex:= Surface2TexScaled(tmpsurf, false, cDpiScale);
             SDL_FreeSurface(tmpsurf)
             end;
 
@@ -574,7 +660,7 @@ if (not cOnlyStats) and allOK then
         if checkFails(tmpsurf <> nil,'Number texture creation for ammo type #' + intToStr(ord(ai)) + ' failed!',true) then exit;
         tmpsurf:= doSurfaceConversion(tmpsurf);
         FreeAndNilTexture(CountTexz[i]);
-        CountTexz[i]:= Surface2Tex(tmpsurf, false);
+        CountTexz[i]:= Surface2TexScaled(tmpsurf, false, cDpiScale);
         SDL_FreeSurface(tmpsurf)
         end;
 
@@ -583,6 +669,69 @@ if (not cOnlyStats) and allOK then
     end;
 
 IMG_Quit();
+end;
+
+procedure ReloadDpiResources();
+var ai: TAmmoType;
+    i: LongInt;
+    tmpsurf: PSDL_Surface;
+    keyConfirm, keyQuit: shortstring;
+    ammoStr: ansistring;
+begin
+    if cOnlyStats or (not allOK) then
+        exit;
+
+    LoadFonts();
+    ReloadCaptions(false);
+    ReloadLines();
+    WriteNames(fnt16);
+    InitHealth();
+
+    FreeAndNilTexture(PauseTexture);
+    PauseTexture:= RenderStringTex(trmsg[sidPaused], cCentralMessageColor, fntBig);
+    FreeAndNilTexture(AFKTexture);
+    AFKTexture:= RenderStringTex(trmsg[sidAFK], cCentralMessageColor, fntBig);
+    keyConfirm:= KeyBindToName('confirm');
+    keyQuit:= KeyBindToName('quit');
+    FreeAndNilTexture(ConfirmTexture);
+    ConfirmTexture:= RenderStringTex(FormatA(trmsg[sidConfirm], ansistring(keyConfirm), ansistring(keyQuit)), cCentralMessageColor, fntBig);
+    FreeAndNilTexture(SyncTexture);
+    SyncTexture:= RenderStringTex(trmsg[sidSync], cCentralMessageColor, fntBig);
+
+    for ai:= Low(TAmmoType) to High(TAmmoType) do
+        with Ammoz[ai] do
+            begin
+            if length(trluaammo[NameId]) > 0 then
+                ammoStr:= trluaammo[NameId]
+            else
+                ammoStr:= trAmmo[NameId];
+            if length(ammoStr) > 0 then
+                begin
+                tmpsurf:= TTF_RenderUTF8_Blended(Fontz[CheckCJKFont(ammoStr, fnt16)].Handle, PChar(ammoStr), cWhiteColorChannels);
+                if tmpsurf <> nil then
+                    begin
+                    tmpsurf:= doSurfaceConversion(tmpsurf);
+                    FreeAndNilTexture(NameTex);
+                    NameTex:= Surface2TexScaled(tmpsurf, false, cDpiScale);
+                    SDL_FreeSurface(tmpsurf);
+                    end;
+                end;
+            end;
+
+    for i:= Low(CountTexz) to High(CountTexz) do
+        begin
+        tmpsurf:= TTF_RenderUTF8_Blended(Fontz[CheckCJKFont(trmsg[sidAmmoCount], fnt16)].Handle, Str2PChar(Format(shortstring(trmsg[sidAmmoCount]), IntToStr(i))), cWhiteColorChannels);
+        if tmpsurf <> nil then
+            begin
+            tmpsurf:= doSurfaceConversion(tmpsurf);
+            FreeAndNilTexture(CountTexz[i]);
+            CountTexz[i]:= Surface2TexScaled(tmpsurf, false, cDpiScale);
+            SDL_FreeSurface(tmpsurf);
+            end;
+        end;
+
+    FreeAndNilTexture(WeaponTooltipTex);
+    AmmoMenuInvalidated:= true;
 end;
 
 procedure StoreRelease(reload: boolean);
@@ -789,6 +938,42 @@ begin
     LoadDataImageAltPath:= tmpsurf;
 end;
 
+function LoadDataImageHiDpi(const path, altPath: TPathType; const filename: shortstring; imageFlags: LongInt; allowHiDpi: boolean; var loadedScale: Byte): PSDL_Surface;
+var tmpsurf: PSDL_Surface;
+    nonCritFlags: LongInt;
+begin
+    loadedScale:= 1;
+    if (not allowHiDpi) or (cDpiScale <= 1.0) then
+        exit(LoadDataImageAltPath(path, altPath, filename, imageFlags));
+
+    nonCritFlags:= imageFlags and (not ifCritical);
+
+    // Check primary path first: prefer @2x, then 1x (so a theme's 1x override is not shadowed by altPath @2x)
+    tmpsurf:= LoadDataImage(path, filename + '@2x', nonCritFlags);
+    if tmpsurf <> nil then
+        begin
+        loadedScale:= 2;
+        exit(tmpsurf);
+        end;
+
+    if altPath = ptNone then
+        exit(LoadDataImage(path, filename, imageFlags));
+
+    tmpsurf:= LoadDataImage(path, filename, nonCritFlags);
+    if tmpsurf <> nil then
+        exit(tmpsurf);
+
+    // Fallback to altPath: prefer @2x, then 1x
+    tmpsurf:= LoadDataImage(altPath, filename + '@2x', nonCritFlags);
+    if tmpsurf <> nil then
+        begin
+        loadedScale:= 2;
+        exit(tmpsurf);
+        end;
+
+    LoadDataImageHiDpi:= LoadDataImage(altPath, filename, imageFlags);
+end;
+
 function LoadDataImageAltFile(const path: TPathType; const filename, altFile: shortstring; imageFlags: LongInt): PSDL_Surface;
 var tmpsurf: PSDL_Surface;
 begin
@@ -940,6 +1125,108 @@ begin
 {$ENDIF}
 end;
 
+procedure UpdateScreenSizeFromWindow;
+var winW, winH, drawW, drawH, displayIdx: LongInt;
+    backingScale, newScale, prevScale: GLfloat;
+    ddpi, hdpi, vdpi: Single;
+begin
+{$IFDEF ANDROID}
+    // The frontend picks the buffer size and fixes it for the whole match, and
+    // the touch HUD does its own sizing. Never apply HiDPI scaling here: every
+    // phone is past the 132 dpi threshold and would be zoomed 3-4x on top.
+    cScreenWidth:= cWindowWidth;
+    cScreenHeight:= cWindowHeight;
+    cDrawableWidth:= cWindowWidth;
+    cDrawableHeight:= cWindowHeight;
+    cDpiScale:= 1.0;
+    cMouseScale:= 1.0;
+    exit;
+{$ENDIF}
+    if (SDLwindow = nil) or (GameType = gmtRecord) then
+        begin
+        cDrawableWidth:= cScreenWidth;
+        cDrawableHeight:= cScreenHeight;
+        cWindowWidth:= cScreenWidth;
+        cWindowHeight:= cScreenHeight;
+        cDpiScale:= 1.0;
+        cMouseScale:= 1.0;
+        exit;
+        end;
+
+    winW:= 0; winH:= 0;
+    drawW:= 0; drawH:= 0;
+    SDL_GetWindowSize(SDLwindow, @winW, @winH);
+    SDL_GL_GetDrawableSize(SDLwindow, @drawW, @drawH);
+
+    if (winW <= 0) or (winH <= 0) then
+        begin
+        winW:= cWindowWidth;
+        winH:= cWindowHeight;
+        end;
+    if (drawW <= 0) or (drawH <= 0) then
+        begin
+        drawW:= winW;
+        drawH:= winH;
+        end;
+
+    cWindowWidth:= winW;
+    cWindowHeight:= winH;
+    cDrawableWidth:= drawW;
+    cDrawableHeight:= drawH;
+
+    if winW > 0 then
+        backingScale:= drawW / winW
+    else
+        backingScale:= 1.0;
+
+    prevScale:= cDpiScale;
+
+    if cUserDpiScale > 0.0 then
+        newScale:= cUserDpiScale
+    else if backingScale > 1.05 then
+        newScale:= backingScale
+    else
+        begin
+        newScale:= 1.0;
+        {$IFNDEF DARWIN}
+        displayIdx:= SDL_GetWindowDisplayIndex(SDLwindow);
+        ddpi:= 0.0; hdpi:= 0.0; vdpi:= 0.0;
+        if (displayIdx >= 0) and (SDL_GetDisplayDPI(displayIdx, @ddpi, @hdpi, @vdpi) = 0) and (ddpi >= 132.0) then
+            begin
+            // Snap to 0.25 increments (1.5, 1.75, 2.0, ...) to avoid awkward fractional scales
+            newScale:= round(ddpi / 24.0) * 0.25;
+            if newScale > 4.0 then
+                newScale:= 4.0;
+            end;
+        {$ENDIF}
+        end;
+
+    // Prevent logical screen from shrinking below minimum supported dimensions
+    if (newScale > 1.0) and (cDrawableWidth / newScale < cMinScreenWidth) then
+        newScale:= cDrawableWidth / cMinScreenWidth;
+    if (newScale > 1.0) and (cDrawableHeight / newScale < cMinScreenHeight) then
+        newScale:= cDrawableHeight / cMinScreenHeight;
+    if newScale < 0.5 then
+        newScale:= 0.5;
+
+    cDpiScale:= newScale;
+    cScreenWidth:= max(2 * (round(cDrawableWidth / cDpiScale) div 2), 2);
+    cScreenHeight:= max(2 * (round(cDrawableHeight / cDpiScale) div 2), 2);
+
+    if cWindowWidth > 0 then
+        cMouseScale:= cScreenWidth / cWindowWidth
+    else
+        cMouseScale:= 1.0;
+
+    if abs(cDpiScale - prevScale) > 0.01 then
+        cDpiScaleChanged:= true;
+
+    AddFileLog('Screen size: window=' + IntToStr(cWindowWidth) + 'x' + IntToStr(cWindowHeight) +
+               ', drawable=' + IntToStr(cDrawableWidth) + 'x' + IntToStr(cDrawableHeight) +
+               ', logical=' + IntToStr(cScreenWidth) + 'x' + IntToStr(cScreenHeight) +
+               ', dpiScale=' + IntToStr(round(cDpiScale * 100)) + '%');
+end;
+
 procedure SetupOpenGL;
 begin
     AddFileLog('Setting up OpenGL (using driver: ' + shortstring(SDL_GetCurrentVideoDriver()) + ')');
@@ -953,6 +1240,7 @@ begin
     if SDLCheck(SDLGLcontext <> nil, 'SDLGLcontext', true) then exit;
     SDL_GL_SetSwapInterval(1);
 
+    UpdateScreenSizeFromWindow();
     RendererSetup();
 
 // gl2 init/matrix code was here, but removed
@@ -962,19 +1250,21 @@ end;
 procedure AddProgress;
 var r: TSDL_Rect;
     texsurf: PSDL_Surface;
+    sprScale: Byte;
 begin
     if cOnlyStats then exit;
     if Step = 0 then
     begin
         WriteToConsole(msgLoading + 'progress sprite: ');
-        texsurf:= LoadDataImage(ptGraphics, 'Progress', ifCritical or ifColorKey);
+        sprScale:= 1;
+        texsurf:= LoadDataImageHiDpi(ptGraphics, ptNone, 'Progress', ifCritical or ifColorKey, true, sprScale);
 
-        ProgrTex:= Surface2Tex(texsurf, false);
+        ProgrTex:= Surface2TexScaled(texsurf, false, sprScale);
 
         LoadingText:= RenderStringTex(trmsg[sidLoading], $FFF39EE8, fntBig);
 
-        squaresize:= texsurf^.w shr 1;
-        numsquares:= texsurf^.h div squaresize;
+        squaresize:= (texsurf^.w div sprScale) shr 1;
+        numsquares:= (texsurf^.h div sprScale) div squaresize;
         SDL_FreeSurface(texsurf);
 
         {$IFNDEF PAS2C}
@@ -986,20 +1276,23 @@ begin
 
     if checkFails((ProgrTex <> nil) and (LoadingText <> nil), 'Error - Progress or Loading texture is nil!', true) then exit;
 
-    RenderClear();
-    if Step < numsquares then
-        r.x:= 0
-    else
-        r.x:= squaresize;
+    if not cWindowHidden then
+        begin
+        RenderClear();
+        if Step < numsquares then
+            r.x:= 0
+        else
+            r.x:= squaresize;
 
-    r.y:= (Step mod numsquares) * squaresize;
-    r.w:= squaresize;
-    r.h:= squaresize;
+        r.y:= (Step mod numsquares) * squaresize;
+        r.w:= squaresize;
+        r.h:= squaresize;
 
-    DrawTextureFromRect( -squaresize div 2, (cScreenHeight - squaresize) shr 1, @r, ProgrTex);
-    DrawTexture( -LoadingText^.w div 2, (cScreenHeight - LoadingText^.h) shr 1 - (squaresize div 2) - (LoadingText^.h div 2) - 8, LoadingText);
+        DrawTextureFromRect( -squaresize div 2, (cScreenHeight - squaresize) shr 1, @r, ProgrTex);
+        DrawTexture( -LoadingText^.w div 2, (cScreenHeight - LoadingText^.h) shr 1 - (squaresize div 2) - (LoadingText^.h div 2) - 8, LoadingText);
 
-    SwapBuffers;
+        SwapBuffers;
+        end;
 
     inc(Step);
 end;
@@ -1022,7 +1315,7 @@ var tmpsurf: PSDL_SURFACE;
     w, h, i, j: LongInt;
     font: THWFont;
     r, r2: TSDL_Rect;
-    wa, ha: LongInt;
+    wa, ha, border, pad2, iconSize, iconSpace, extraH: LongInt;
     tmpline, tmpline2, tmpline3, tmpdesc: ansistring;
 begin
 // make sure there is a caption as well as a sub caption - description is optional
@@ -1038,8 +1331,13 @@ font:= CheckCJKFont(extra,font);
 
 w:= 0;
 h:= 0;
-wa:= cFontBorder * 2 + 4;
-ha:= cFontBorder * 2;
+border:= max(2, round(cFontBorder * cDpiScale));
+pad2:= max(1, round(2 * cDpiScale));
+iconSize:= max(1, round(32 * cDpiScale));
+iconSpace:= max(1, round(36 * cDpiScale));
+extraH:= max(1, round(8 * cDpiScale));
+wa:= border * 2 + pad2 * 2;
+ha:= border * 2;
 
 i:= 0; j:= 0; // avoid compiler hints
 
@@ -1047,15 +1345,15 @@ i:= 0; j:= 0; // avoid compiler hints
 
 // get caption's dimensions
 TTF_SizeUTF8(Fontz[font].Handle, PChar(caption), @i, @j);
-// width adds 36 px (image + space)
-w:= i + 36 + wa;
+// width adds iconSpace (image + space)
+w:= i + iconSpace + wa;
 h:= j + ha;
 
 // get sub caption's dimensions
 TTF_SizeUTF8(Fontz[font].Handle, PChar(subcaption), @i, @j);
-// width adds 36 px (image + space)
-if w < (i + 36 + wa) then
-    w:= i + 36 + wa;
+// width adds iconSpace (image + space)
+if w < (i + iconSpace + wa) then
+    w:= i + iconSpace + wa;
 inc(h, j + ha);
 
 // get description's dimensions
@@ -1086,7 +1384,7 @@ if length(extra) > 0 then
 
 // add borders space
 inc(w, wa);
-inc(h, ha + 8);
+inc(h, ha + extraH);
 
 tmpsurf:= SDL_CreateRGBSurface(SDL_SWSURFACE, w, h, 32, RMask, GMask, BMask, AMask);
 if checkFails(tmpsurf <> nil, 'RenderHelpWindow: fail to create surface', true) then exit(nil);
@@ -1096,12 +1394,12 @@ r.x:= 0;
 r.y:= 0;
 r.w:= w;
 r.h:= h;
-DrawRoundRect(@r, cWhiteColor, cNearBlackColor, tmpsurf, true);
+DrawRoundRectScaled(@r, cWhiteColor, cNearBlackColor, tmpsurf, true, border);
 
 // render caption
-r:= WriteInRect(tmpsurf, 36 + cFontBorder + 2, ha, $ffffffff, font, PChar(caption));
+r:= WriteInRect(tmpsurf, iconSpace + border + pad2, ha, $ffffffff, font, PChar(caption));
 // render sub caption
-r:= WriteInRect(tmpsurf, 36 + cFontBorder + 2, r.y + r.h, $ffc7c7c7, font, PChar(subcaption));
+r:= WriteInRect(tmpsurf, iconSpace + border + pad2, r.y + r.h, $ffc7c7c7, font, PChar(subcaption));
 
 // render all description lines
 tmpdesc:= description;
@@ -1131,28 +1429,31 @@ while length(tmpdesc) > 0 do
             else
                 tmpline3:= tmpline + Copy(tmpline2, 2, Length(tmpline2)-1);
             UnEscapeCharA(tmpline3, ':');
-            r:= WriteInRect(tmpsurf, cFontBorder + 2, r.y + r.h, $ff707070, font, PChar(tmpline3));
-            WriteInRect(tmpsurf, cFontBorder + 2, r2.y + r2.h, $ffc7c7c7, font, PChar(tmpline));
+            r:= WriteInRect(tmpsurf, border + pad2, r.y + r.h, $ff707070, font, PChar(tmpline3));
+            WriteInRect(tmpsurf, border + pad2, r2.y + r2.h, $ffc7c7c7, font, PChar(tmpline));
             end
         else
             begin
             UnEscapeCharA(tmpline, ':');
-            r:= WriteInRect(tmpsurf, cFontBorder + 2, r.y + r.h, $ff707070, font, PChar(tmpline));
+            r:= WriteInRect(tmpsurf, border + pad2, r.y + r.h, $ff707070, font, PChar(tmpline));
             end
         end;
     end;
 
 if length(extra) > 0 then
-    r:= WriteInRect(tmpsurf, cFontBorder + 2, r.y + r.h, extracolor, font, PChar(extra));
+    r:= WriteInRect(tmpsurf, border + pad2, r.y + r.h, extracolor, font, PChar(extra));
 
-r.x:= cFontBorder + 6;
-r.y:= cFontBorder + 4;
-r.w:= 32;
-r.h:= 32;
+r.x:= border + round(6 * cDpiScale);
+r.y:= border + round(4 * cDpiScale);
+r.w:= iconSize;
+r.h:= iconSize;
 SDL_FillRect(tmpsurf, @r, SDL_MapRGB(tmpsurf^.format, 0, 0, 0));
-SDL_UpperBlit(iconsurf, iconrect, tmpsurf, @r);
+if iconSize = 32 then
+    SDL_UpperBlit(iconsurf, iconrect, tmpsurf, @r)
+else
+    SDL_UpperBlitScaled(iconsurf, iconrect, tmpsurf, @r);
 
-RenderHelpWindow:=  Surface2Tex(tmpsurf, true);
+RenderHelpWindow:= Surface2TexScaled(tmpsurf, true, cDpiScale);
 SDL_FreeSurface(tmpsurf)
 end;
 
@@ -1251,7 +1552,7 @@ procedure chFullScr(var s: shortstring);
 var flags: Longword = 0;
     reinit: boolean = false;
     {$IFNDEF DARWIN}ico: PSDL_Surface;{$ENDIF}
-    x, y: LongInt;
+    x, y, winW, winH: LongInt;
 begin
     if cOnlyStats then
         begin
@@ -1264,14 +1565,16 @@ begin
 
     if cFullScreen then
         begin
-        cScreenWidth:= cFullscreenWidth;
-        cScreenHeight:= cFullscreenHeight;
+        winW:= cFullscreenWidth;
+        winH:= cFullscreenHeight;
         end
     else
         begin
-        cScreenWidth:= cWindowedWidth;
-        cScreenHeight:= cWindowedHeight;
+        winW:= cWindowedWidth;
+        winH:= cWindowedHeight;
         end;
+    cWindowWidth:= winW;
+    cWindowHeight:= winH;
 
     AddFileLog('Preparing to change video parameters...');
     if SDLwindow = nil then
@@ -1299,6 +1602,7 @@ begin
 {$ENDIF}
         AmmoMenuInvalidated:= true;
 {$IFDEF IPHONEOS}
+        UpdateScreenSizeFromWindow();
         // chFullScr is called when there is a rotation event and needs the SetScale and SetupOpenGL to set up the new resolution
         // this 6 gl functions are the relevant ones and are hacked together here for optimisation
         glMatrixMode(GL_MODELVIEW);
@@ -1306,7 +1610,7 @@ begin
         glLoadIdentity();
         glScalef(2.0 / cScreenWidth, -2.0 / cScreenHeight, 1.0);
         glTranslatef(0, -cScreenHeight / 2, 0);
-        glViewport(0, 0, cScreenWidth, cScreenHeight);
+        glViewport(0, 0, cDrawableWidth, cDrawableHeight);
         exit;
 {$ELSE}
         SetScale(cDefaultZoomLevel);
@@ -1344,7 +1648,7 @@ begin
 
         // SDL_WINDOW_RESIZABLE makes the window resizable and
         //  respond to rotation events on mobile devices
-        flags:= SDL_WINDOW_OPENGL or SDL_WINDOW_SHOWN or SDL_WINDOW_RESIZABLE;
+        flags:= SDL_WINDOW_OPENGL or SDL_WINDOW_SHOWN or SDL_WINDOW_RESIZABLE or SDL_WINDOW_ALLOW_HIGHDPI;
 
         {$IFDEF MOBILE}
         if isPhone() then
@@ -1356,23 +1660,22 @@ begin
         if cFullScreen then
             flags:= flags or SDL_WINDOW_FULLSCREEN;
 
-        SDLwindow:= SDL_CreateWindow(PChar('Hedgewars'), x, y, cScreenWidth, cScreenHeight, flags);
+        SDLwindow:= SDL_CreateWindow(PChar('Hedgewars'), x, y, winW, winH, flags);
         end
     // we're toggling
     else if Length(s) = 0 then
         begin
         if cFullScreen then
             begin
-            SDL_SetWindowSize(SDLwindow, cScreenWidth, cScreenHeight);
+            SDL_SetWindowSize(SDLwindow, winW, winH);
             SDL_SetWindowFullscreen(SDLwindow, SDL_WINDOW_FULLSCREEN);
             end
         else
             begin
             SDL_SetWindowFullscreen(SDLwindow, 0);
-            SDL_SetWindowSize(SDLwindow, cScreenWidth, cScreenHeight);
+            SDL_SetWindowSize(SDLwindow, winW, winH);
             SDL_SetWindowPosition(SDLwindow, x, y);
             end;
-        updateViewLimits();
         end;
 
     if SDLCheck(SDLwindow <> nil, 'SDL_CreateWindow', true) then exit;
@@ -1387,6 +1690,7 @@ begin
         end;
     {$ENDIF}
     SetupOpenGL();
+    updateViewLimits();
 
     if reinit then
         begin
@@ -1419,7 +1723,7 @@ end;
 
 procedure SwapBuffers; {$IFDEF USE_VIDEO_RECORDING}cdecl{$ELSE}inline{$ENDIF};
 begin
-    if GameType = gmtRecord then
+    if (GameType = gmtRecord) or cWindowHidden then
         exit;
     SDL_GL_SwapWindow(SDLwindow);
 end;
@@ -1431,9 +1735,13 @@ end;
 
 procedure initModule;
 var ai: TAmmoType;
+    ii: TSprite;
     i: LongInt;
 begin
     RegisterVariable('fullscr', @chFullScr, true);
+
+    for ii:= Low(TSprite) to High(TSprite) do
+        SpriteScale[ii]:= 1;
 
     cScaleFactor:= 2.0;
     updateViewLimits();
