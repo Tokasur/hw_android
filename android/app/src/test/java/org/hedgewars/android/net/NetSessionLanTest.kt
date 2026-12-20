@@ -257,6 +257,20 @@ class NetSessionLanTest {
         assertTrue(NetSession.lobbyChat.value.size >= before)
     }
 
+    /** On a busy server, every stranger logging in would drown the room's chat. */
+    @Test
+    fun `someone joining the server is not announced in our room`() {
+        connect(testNick("quiet"))
+        NetSession.createRoom("quiet ${System.nanoTime() % 100000}")
+        waitUntil("the room") { NetSession.phase.value == NetSession.Phase.ROOM }
+        val stranger = testNick("stranger")
+        connectPeer(stranger)
+        waitUntil("the arrival in the lobby's chat") {
+            NetSession.lobbyChat.value.any { it.nick == stranger }
+        }
+        assertTrue(NetSession.roomChat.value.none { it.nick == stranger })
+    }
+
     /**
      * A successful removal is announced to everyone EXCEPT the client that
      * asked for it, so the team has to leave our own list right away. Pressing

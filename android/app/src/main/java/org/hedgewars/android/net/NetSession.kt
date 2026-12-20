@@ -561,7 +561,7 @@ object NetSession {
             .map { NetPlayer(it) })
             .distinctBy { it.nick }
         for (n in nicks) if (n != nick) {
-            addChat(ChatLine(n, "", ChatLine.Kind.JOIN))
+            addChat(ChatLine(n, "", ChatLine.Kind.JOIN), _lobbyChat)
         }
         // Our own name in the list is the signal that the handshake is done.
         if (nick in nicks && _phase.value == Phase.CONNECTING) _phase.value = Phase.LOBBY
@@ -570,7 +570,7 @@ object NetSession {
     private fun onLobbyLeft(args: List<String>) {
         val who = args.getOrNull(0) ?: return
         _lobbyPlayers.value = _lobbyPlayers.value.filterNot { it.nick == who }
-        addChat(ChatLine(who, args.getOrNull(1).orEmpty(), ChatLine.Kind.LEAVE))
+        addChat(ChatLine(who, args.getOrNull(1).orEmpty(), ChatLine.Kind.LEAVE), _lobbyChat)
     }
 
     private fun onRoomListChange(args: List<String>) {
@@ -607,8 +607,15 @@ object NetSession {
         addChat(line)
     }
 
-    private fun addChat(line: ChatLine) {
-        val target = if (_phase.value == Phase.LOBBY) _lobbyChat else _roomChat
+    /**
+     * Goes to wherever the player is looking, unless [target] says otherwise:
+     * server-wide arrivals reach us inside a room too, and would drown its chat.
+     */
+    private fun addChat(
+        line: ChatLine,
+        target: MutableStateFlow<List<ChatLine>> =
+            if (_phase.value == Phase.LOBBY) _lobbyChat else _roomChat,
+    ) {
         target.value = (target.value + line).takeLast(CHAT_LIMIT)
     }
 
